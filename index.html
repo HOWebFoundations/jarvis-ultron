@@ -91,6 +91,10 @@ body.take .veil{display:flex}
 .draft h4{margin:0;font:600 11px/1.3 var(--f-d);letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}
 .draft p{margin:0;font-size:14px;overflow-wrap:anywhere;white-space:pre-wrap;user-select:text}
 .draft .acts{display:flex;gap:8px;flex-wrap:wrap}
+.draft p.why{color:var(--mute);font-size:13px}
+.draft p.bad{color:var(--ember);font-size:13px}
+.heard{margin:0;font:400 11px/1.7 var(--f-m);color:var(--mute);white-space:pre-wrap}
+body.call-j .half.j .film,body.call-u .half.u .film{--b:1.3}
 .addrow{display:flex;gap:8px}
 .addrow input,.field input,.field select{flex:1;min-width:0;padding:10px 12px;background:rgba(0,0,0,.4);border:1px solid var(--line)}
 .addrow input::placeholder,.field input::placeholder{color:var(--mute)}
@@ -158,7 +162,7 @@ body.take .veil{display:flex}
       <button class="chip" id="menuClose" type="button">Close</button>
     </header>
     <div class="pane on" id="pHist"><div id="pTalk" style="display:flex;flex-direction:column;gap:12px"></div><p class="hint" id="histHint">Nothing yet. Your conversations with them will be kept here.</p></div>
-    <div class="pane" id="pWait"><p class="hint" id="waitHint">Nothing is waiting. When they prepare an email or a calendar entry it stays here until you approve it. Nothing leaves this tablet without your tap.</p><div id="drafts" style="display:flex;flex-direction:column;gap:12px"></div></div>
+    <div class="pane" id="pWait"><p class="hint" id="waitHint">Nothing is waiting. When they prepare an email or a calendar entry it stays here until you approve it. Nothing leaves this tablet without your tap.</p><button class="chip" id="sendAll" type="button" hidden style="align-self:flex-start">Approve and send all</button><div id="drafts" style="display:flex;flex-direction:column;gap:12px"></div></div>
     <div class="pane" id="pDay">
       <form class="addrow" id="taskForm"><label for="taskIn" hidden>New task</label><input id="taskIn" placeholder="Add something for today" autocomplete="off"><button type="submit">Add</button></form>
       <ul class="list" id="tasks"></ul>
@@ -172,13 +176,15 @@ body.take .veil{display:flex}
         <p class="hint" id="keyNote"></p>
       </div>
       <div class="field"><label for="modelIn">Brain</label><div><select id="modelIn"><option value="claude-sonnet-5-5">Sonnet, the better thinker</option><option value="claude-haiku-5-5">Haiku, the faster answer</option></select></div></div>
-      <div class="field"><div><input id="wakeIn" type="checkbox"><label for="wakeIn">Listen for their names without a tap</label></div><p class="hint" id="micNote"></p></div>
+      <div class="field"><div><input id="wakeIn" type="checkbox"><label for="wakeIn">Listen for their names without a tap</label></div><p class="hint" id="micNote"></p><p class="heard" id="earLog"></p></div>
       <div class="field"><div><input id="briefIn" type="checkbox"><label for="briefIn">Speak first with a morning brief, after</label><input id="briefAt" type="time" style="flex:0 0 auto" aria-label="Brief time"></div></div>
       <div class="field"><div><input id="webIn" type="checkbox"><label for="webIn">Let them look things up on the web</label></div><p class="hint">Off by default because it spends your Claude credit: about one US cent per search, three searches at most per question.</p></div>
       <div class="field"><label for="topicIn">Phone alerts</label><div><input id="topicIn" autocomplete="off" spellcheck="false" placeholder="Your private ntfy topic name"><button class="chip" id="topicT" type="button">Test</button></div><p class="hint">Optional and free. Install the ntfy app on your phone, subscribe to a long topic name only you know, and type the same name here. An alert only says that something is waiting, never what it is.</p></div>
       <div class="field"><label for="vjIn">J.A.R.V.I.S. voice</label><div><select id="vjIn"></select></div><div><label for="vjP" class="hint">Pitch</label><input id="vjP" type="range" min="0.4" max="1.4" step="0.05"><label for="vjR" class="hint">Pace</label><input id="vjR" type="range" min="0.6" max="1.3" step="0.05"><button class="chip" id="vjT" type="button">Test</button></div></div>
       <div class="field"><label for="vuIn">Ultron voice</label><div><select id="vuIn"></select></div><div><label for="vuP" class="hint">Pitch</label><input id="vuP" type="range" min="0.4" max="1.4" step="0.05"><label for="vuR" class="hint">Pace</label><input id="vuR" type="range" min="0.6" max="1.3" step="0.05"><button class="chip" id="vuT" type="button">Test</button></div></div>
-      <span class="mono">Connections, read only</span>
+      <span class="mono">Their brain</span>
+      <div class="field"><label for="ghIn">Brain key</label><div><input id="ghIn" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the GitHub key here"><button class="chip" id="ghSave" type="button">Save</button><button class="chip" id="ghDrop" type="button">Remove</button></div><p class="hint" id="ghNote"></p></div>
+      <span class="mono">Connections</span>
       <p class="hint" id="connNote"></p>
       <div class="field"><label for="gidIn">Google: Gmail, Calendar, Drive</label><div><input id="gidIn" autocomplete="off" spellcheck="false" placeholder="Google client ID"><button class="chip" id="gGo" type="button">Connect</button><button class="chip" id="gOff" type="button" hidden>Remove</button></div><p class="hint" id="gSt"></p></div>
       <div class="field"><label for="midIn">Microsoft: Outlook, Calendar, OneDrive</label><div><input id="midIn" autocomplete="off" spellcheck="false" placeholder="Microsoft application (client) ID"><button class="chip" id="mGo" type="button">Connect</button><button class="chip" id="mOff" type="button" hidden>Remove</button></div><div><label for="sharedIn" hidden>Shared mailbox address</label><input id="sharedIn" type="email" autocomplete="off" spellcheck="false" placeholder="Shared mailbox address, optional. Fill it in before you connect"></div><p class="hint" id="mSt"></p></div>
@@ -200,8 +206,10 @@ function load(k,d){try{var v=localStorage.getItem("ju."+k);return v==null?d:JSON
 function store(k,v){try{localStorage.setItem("ju."+k,JSON.stringify(v))}catch(e){}}
 var cfg=load("cfg",{model:"claude-sonnet-5-5",wake:true,brief:true,briefAt:"08:00",vj:"",vu:"",pj:1,rj:.98,pu:.7,ru:.88,web:false,topic:""});
 if(cfg.web==null)cfg.web=false;if(cfg.topic==null)cfg.topic="";["gid","mid","did","shared"].forEach(function(k){if(cfg[k]==null)cfg[k]=""});
-var st={mode:"idle",busy:false,started:false,turns:load("turns",[]),facts:load("facts",[]),tasks:load("tasks",[]),log:load("log",[]),drafts:load("drafts",[]),lean:0,last:null,speaking:false,armed:0,oneShot:false,recOn:false};
-function keep(){store("turns",st.turns.filter(function(t){return !t.pending}).slice(-40));store("facts",st.facts.slice(0,300));store("tasks",st.tasks.slice(0,200));store("log",st.log.slice(0,120));store("drafts",st.drafts.slice(0,60))}
+var st={mode:"idle",busy:false,started:false,turns:load("turns",[]),facts:load("facts",[]),tasks:load("tasks",[]),log:load("log",[]),drafts:load("drafts",[]),lean:0,last:null,speaking:false,armed:0,oneShot:false,recOn:false,capWho:"",report:null,micBlocked:false,seen:load("seen",{}),hide:load("hide",{})};
+var dirty=false,ear={ok:false,loading:false,boot:false,failed:"",live:false,tok:0,hold:0,beat:0,model:null,rec:null,ctx:null,stream:null,src:null,node:null,mute:null,heard:[]};
+st.drafts.forEach(function(d){if(d.state==="sending"){d.state="unsure";d.err="This may or may not have been sent. Check Sent Items in Outlook before you try again."}});
+function keep(){store("turns",st.turns.filter(function(t){return !t.pending}).slice(-40));store("facts",st.facts.slice(0,300));store("tasks",st.tasks.slice(0,200));store("log",st.log.slice(0,120));store("drafts",st.drafts.slice(0,150));store("seen",st.seen);dirty=true}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 function hhmm(t){var d=new Date(t);return("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
@@ -227,13 +235,15 @@ function animate(ms){var m=st.mode;if(m!=="j"&&m!=="u"){raf=0;fc.clearRect(0,0,F
   raf=requestAnimationFrame(animate)}
 function move(){if(still){var m=st.mode;["j","u"].forEach(function(k){rest(k);if(k===m)film[k].style.setProperty("--b","1.15")});return}
   if(!raf)raf=requestAnimationFrame(animate)}
-function idleText(){if(!st.started)return "";if(!getKey())return "Add your Claude key in Menu, Setup";var n=waiting();
-  return((cfg.wake&&st.recOn)?"Say Jarvis or Ultron":"Waiting for you")+(n?"  ·  "+n+(n>1?" drafts need":" draft needs")+" your approval":"")}
+var note={text:"",until:0};
+function flash(text){note={text:text,until:Date.now()+8000};if(st.mode==="idle")setMode("idle");setTimeout(function(){if(st.mode==="idle")setMode("idle")},8200)}
+function idleText(){if(!st.started)return "";if(!getKey())return "Add your Claude key in Menu, Setup";if(Date.now()<note.until)return note.text;var n=waiting();
+  return(ear.loading?"Their ears are loading":(cfg.wake&&(st.recOn||ear.live))?"Say Jarvis or Ultron":"Waiting for you")+(n?"  ·  "+n+(n>1?" drafts need":" draft needs")+" your approval":"")}
 function split(){var m=st.mode,v=m==="j"?100:m==="u"?0:50-10*st.lean;document.documentElement.style.setProperty("--sj",v+"%")}
 function setMode(m){st.mode=m;statusEl.textContent=m==="idle"?idleText():m==="listen"?"Listening":m==="think"?"They are thinking":"";
   $("#stJ").textContent=m==="j"?"Speaking":m==="think"?"Thinking":m==="listen"?"Listening":"Standby";
   $("#stU").textContent=m==="u"?"Speaking":m==="think"?"Thinking":m==="listen"?"Listening":"Standby";
-  var b=document.body.classList;b.toggle("take",m==="j"||m==="u");b.toggle("m-think",m==="think");b.toggle("m-listen",m==="listen");split();move()}
+  var b=document.body.classList;if(m!=="listen"){b.remove("call-j");b.remove("call-u")}b.toggle("take",m==="j"||m==="u");b.toggle("m-think",m==="think");b.toggle("m-listen",m==="listen");split();move()}
 
 /* ---------- the lean ---------- */
 function applyLean(){var j=0,u=0;st.facts.forEach(function(f){if(/^Sided with Jarvis/.test(f.text))j++;else if(/^Sided with Ultron/.test(f.text))u++});
@@ -250,7 +260,7 @@ function pick(who){var want=cfg[who==="j"?"vj":"vu"],v=voices.filter(function(x)
   var pool=male.length?male:gb.length?gb:voices;return pool[who==="u"&&pool.length>1?1:0]||null}
 function chunks(text,max){var out=[];String(text||"").split(/\n+/).forEach(function(p){p=p.trim();while(p.length>max){var cut=p.lastIndexOf(". ",max);if(cut<max*.3)cut=p.lastIndexOf(" ",max);if(cut<1)cut=max;out.push(p.slice(0,cut+1).trim());p=p.slice(cut+1).trim()}if(p)out.push(p)});return out}
 function show(line){capText.textContent=line.text;capWho.textContent=line.who==="j"?JN:"Ultron";capWho.style.color=line.who==="j"?"var(--halo)":"var(--ember)";setMode(line.who)}
-function endPlay(){st.speaking=false;capText.textContent="";setMode(st.busy?"think":"idle");offerSides();hear()}
+function endPlay(){st.speaking=false;ear.hold=Date.now()+700;capText.textContent="";setMode(st.busy?"think":"idle");offerSides();hear();earStart()}
 function speakLine(l,tok){return new Promise(function(done){if(tok!==playTok)return done();show(l);
   if(!synth)return setTimeout(done,Math.max(2600,l.text.length*58));
   var u=new SpeechSynthesisUtterance(l.text),v=pick(l.who);if(v){u.voice=v;u.lang=v.lang}else u.lang="en-GB";
@@ -259,14 +269,14 @@ function speakLine(l,tok){return new Promise(function(done){if(tok!==playTok)ret
   u.onboundary=function(){beat=1};u.onend=end;u.onerror=end;try{synth.speak(u)}catch(e){end()}})}
 function playTurn(turn){var lines=[];
   chunks(turn.j,190).forEach(function(x){lines.push({who:"j",text:x})});chunks(turn.u,190).forEach(function(x){lines.push({who:"u",text:x})});
-  if(!lines.length)return Promise.resolve();var tok=++playTok;st.speaking=true;deaf();
+  if(!lines.length)return Promise.resolve();var tok=++playTok;st.speaking=true;deaf();earFlush();
   return lines.reduce(function(p,l){return p.then(function(){return speakLine(l,tok)})},Promise.resolve()).then(function(){if(tok===playTok)endPlay()})}
 function skip(){playTok++;if(synth){try{synth.cancel()}catch(e){}}endPlay()}
 $("#veil").addEventListener("click",skip);
 
 /* ---------- conversation ---------- */
 var pjSide=$("#pjSide"),puSide=$("#puSide");
-function offerSides(){var t=st.last,open=!!(t&&!t.pending&&t.j&&t.u&&!t.side&&st.mode==="idle");pjSide.hidden=puSide.hidden=!open;if(open)statusEl.textContent="Your call. Tap a side, or say Jarvis or Ultron"}
+function offerSides(){var t=st.last,open=!!(t&&!t.pending&&t.j&&t.u&&!t.side&&st.mode==="idle");pjSide.hidden=puSide.hidden=!open;if(open&&Date.now()>=note.until)statusEl.textContent="Your call. Tap a side, or call one of them"}
 function choose(side){var turn=st.last;if(!turn||turn.side)return;turn.side=side;pjSide.hidden=puSide.hidden=true;var who=side==="j"?"Jarvis":"Ultron";
   addFact("Sided with "+who+" on: "+turn.you.slice(0,140),true);addLog("You sided with "+(side==="j"?JN:"Ultron")+" on: "+turn.you.slice(0,110));
   statusEl.textContent="You sided with "+(side==="j"?"J.A.R.V.I.S":"Ultron")+".";paintHistory();keep()}
@@ -285,10 +295,12 @@ var RULES=[
 "- Both answer every message, Jarvis first, unless the user addresses only one of them by name. Then the other field is an empty string.",
 "- When there is a real choice they take opposite sides. On plain factual questions they may agree, each in his own manner.",
 "- They may refer to each other briefly. Neither decides for the user. The user decides.",
+"- The first sentence each of them speaks answers the question that was asked. If he asks which one, they name one. If he asks what to do, they say what to do. Reasons come after. They never make him ask twice.",
+"- They use what they remember about his business, his clients, his prices and his history in every answer, by name. An answer that would fit any business is a failure. If memory already holds the fact, they do not ask him for it.",
 "- Length: this is spoken aloud, so keep it tight. Two to four sentences each unless the question truly needs more.",
 "- Plain spoken sentences only. No lists, headings, markdown, emoji or em dashes. Write the name as Jarvis, never as initials.",
 "- The user's words reach you through speech recognition, so expect small mishearings and read past them.",
-"- They cannot send, book or change anything outside this app, and they never claim to have done so. What they can do is prepare drafts. Every draft waits in the app until the user approves it, and only then opens in his own mail or calendar app for him to send. Anything meant for a client, for anyone outside the user's company, or involving money is never described as done, only as waiting for his approval. When one of them prepares a draft he says so aloud in one short sentence and does not read the whole draft out.",
+"- They cannot send, book or change anything outside this app, and they never claim to have done so. What they can do is prepare drafts. Every draft waits in the app until the user approves it himself with a tap, and nothing leaves before that tap. Some drafts were prepared for him overnight by the morning run and wait there too. Anything meant for a client, for anyone outside the user's company, or involving money is never described as done, only as waiting for his approval. When one of them prepares a draft he says so aloud in one short sentence and does not read the whole draft out.",
 "%WEB%",
 "%ACC%",
 "- If they lack a fact about the user they ask for it instead of assuming.",
@@ -309,7 +321,7 @@ function buildPrompt(msg){var p="What they remember about the user:\n";
   var open=st.tasks.filter(function(t){return !t.done});
   p+="\n\nThe user's open tasks:\n"+(open.length?open.slice(0,40).map(function(t){return "- "+t.text}).join("\n"):"(none)");
   var wd=st.drafts.filter(function(x){return x.state==="wait"});
-  p+="\n\nDrafts already waiting for his approval:\n"+(wd.length?wd.slice(0,10).map(function(x){return "- "+label(x)}).join("\n"):"(none)");
+  p+="\n\nDrafts already waiting for his approval"+(wd.length>12?" ("+wd.length+" in all, the newest twelve shown)":"")+":\n"+(wd.length?wd.slice(0,12).map(function(x){return "- "+(x.by==="u"?"Ultron":"Jarvis")+": "+label(x)}).join("\n"):"(none)");
   var rec=st.turns.filter(function(t){return !t.pending}).slice(-8);
   p+="\n\nRecent conversation, oldest first:\n";
   p+=rec.length?rec.map(function(t){return "User: "+t.you+(t.j?"\nJarvis: "+t.j:"")+(t.u?"\nUltron: "+t.u:"")+(t.side?"\n(The user sided with "+(t.side==="j"?"Jarvis":"Ultron")+".)":"")}).join("\n\n"):"(this is the first message)";
@@ -354,37 +366,106 @@ function send(text,silentYou){var msg=String(text==null?input.value:text).trim()
       :c==="garbled"||c==="empty"?"Their answer came back in a form the app could not read. Ask again."
       :typeof c==="number"?"Claude returned an error ("+c+"). Try again."
       :"They could not be reached. Check the internet connection and try again.")})
-  .then(function(){st.busy=false;sendBtn.disabled=false;if(st.mode==="think")setMode("idle");offerSides();hear()})}
+  .then(function(){st.busy=false;sendBtn.disabled=false;if(st.mode==="think")setMode("idle");offerSides();hear();earStart()})}
 
-/* ---------- hearing: their names wake them ---------- */
-var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null,micNote=$("#micNote"),micLabel=$("#micLabel"),restartT=0;
-var NAMES=/\b(jarvis|jervis|jarvis's|travis|ultron|ultra on|altron|all tron|ultran)\b/i;
-function wantRec(){return st.started&&!st.busy&&!st.speaking&&(st.oneShot||cfg.wake)}
+/* ---------- hearing ---------- */
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null,micNote=$("#micNote"),micLabel=$("#micLabel"),earLog=$("#earLog"),restartT=0,capT=0,capWhy="",stuck=0;
+var NAMES=/\b(jarvis|jervis|jarvis's|travis|ultron|ultra on|altron|all tron|ultran)\b/i,SIDE=/\b(side|siding|go|going|agree)( with)? (jarvis|ultron|ultra)/i;
+function legacy(){return cfg.wake&&!ear.ok&&!ear.loading}
+function wantRec(){return st.started&&!st.busy&&!st.speaking&&(st.oneShot||legacy())}
 function hear(){if(!rec||!wantRec()||st.recOn)return;clearTimeout(restartT);try{rec.start()}catch(e){}}
 function deaf(){clearTimeout(restartT);if(rec&&st.recOn){try{rec.abort()}catch(e){}}}
-function heard(text){text=text.trim();if(!text)return;var low=text.toLowerCase(),now=Date.now();
-  if(st.oneShot){st.oneShot=false;micBtn.setAttribute("aria-pressed","false");micLabel.textContent="Tap to talk";return send(text)}
-  var t=st.last;if(t&&!t.pending&&t.j&&t.u&&!t.side&&/^(i('m| am)? )?(side|siding|go|going|agree)( with)? (jarvis|ultron)\b/i.test(low)){return choose(/ultron/.test(low)?"u":"j")}
+function calm(){clearTimeout(capT);st.oneShot=false;st.capWho="";micBtn.setAttribute("aria-pressed","false");micLabel.textContent="Tap to talk"}
+function endCapture(){calm();deaf();if(st.mode==="listen")setMode("idle");earStart()}
+function ack(who,again,done){var fin=false,g=setTimeout(end,again?2600:1800);function end(){if(fin)return;fin=true;clearTimeout(g);setTimeout(done,150)}
+  if(!synth)return end();
+  try{var u=new SpeechSynthesisUtterance(who==="u"?(again?"Again.":"Speak."):(again?"Once more, sir?":"Sir?")),v=pick(who);if(v){u.voice=v;u.lang=v.lang}else u.lang="en-GB";u.pitch=who==="j"?cfg.pj:cfg.pu;u.rate=who==="j"?cfg.rj:cfg.ru;u.onend=end;u.onerror=end;synth.speak(u)}catch(e){end()}}
+function startCapture(who,again){if(!rec)return;var had=ear.live;earStop();st.capWho=who;st.oneShot=true;micBtn.setAttribute("aria-pressed","true");micLabel.textContent="Speak now";setMode("listen");
+  if(who){document.body.classList.add(who==="u"?"call-u":"call-j");statusEl.textContent=(who==="u"?"Ultron":"J.A.R.V.I.S.")+" is listening"}
+  clearTimeout(capT);capT=setTimeout(function(){if(st.oneShot&&!st.busy)endCapture()},13000);
+  if(who)ack(who,again,function(){if(st.oneShot)hear()});else setTimeout(function(){if(st.oneShot)hear()},had?200:0)}
+function heard(text){text=text.trim();if(!text)return;var low=text.toLowerCase(),now=Date.now(),t=st.last,sd=low.match(SIDE);
+  if(sd&&t&&!t.pending&&t.j&&t.u&&!t.side){if(st.oneShot)endCapture();return choose(/^ultr/.test(sd[3])?"u":"j")}
+  if(st.oneShot){var pre=st.capWho==="u"?"Ultron, ":st.capWho==="j"?"Jarvis, ":"";calm();return send(pre+text)}
   if(now<st.armed){st.armed=0;return send(text)}
   var m=low.match(NAMES);if(!m)return;
   var restOf=text.slice(m.index+m[0].length).replace(/^[\s,.:!?]+/,"");
   if(restOf.split(/\s+/).filter(Boolean).length<2){st.armed=now+9000;setMode("listen");statusEl.textContent="Go on";setTimeout(function(){if(st.mode==="listen"&&Date.now()>=st.armed)setMode("idle")},9200);return}
   send(text)}
 if(SR){rec=new SR();rec.lang="en-GB";rec.continuous=true;rec.interimResults=true;
-  rec.onstart=function(){st.recOn=true;if(st.mode==="idle")statusEl.textContent=st.oneShot?"Listening":idleText()};
+  rec.onstart=function(){st.recOn=true;earStop();if(st.mode==="idle")statusEl.textContent=st.oneShot?"Listening":idleText()};
   rec.onresult=function(ev){for(var i=ev.resultIndex;i<ev.results.length;i++){var r=ev.results[i];if(r.isFinal)heard(r[0].transcript);else if(st.oneShot||Date.now()<st.armed)statusEl.textContent=r[0].transcript.slice(-90)}};
-  rec.onerror=function(ev){if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){cfg.wake=false;st.oneShot=false;micNote.textContent="The microphone was blocked. Allow it for this site in Chrome's settings, then turn listening back on."}};
-  rec.onend=function(){st.recOn=false;if(st.mode==="idle")statusEl.textContent=idleText();if(wantRec())restartT=setTimeout(hear,350)};
-  micBtn.hidden=false;micNote.textContent="When this is on, say Jarvis or Ultron and then your question. If the tablet beeps each time it starts listening, tell Claude: that is a Chrome on Android habit and needs a different listener.";
-}else{micNote.textContent="This browser cannot listen. Open the app in Chrome to talk to them. You can still type.";cfg.wake=false}
-micBtn.addEventListener("click",function(){if(!rec)return;if(st.oneShot){st.oneShot=false;micBtn.setAttribute("aria-pressed","false");micLabel.textContent="Tap to talk";deaf();return}
-  if(document.body.classList.contains("take"))skip();st.oneShot=true;micBtn.setAttribute("aria-pressed","true");micLabel.textContent="Speak now";setMode("listen");if(st.recOn){}else hear()});
+  rec.onerror=function(ev){var e=ev.error;
+    if(e==="not-allowed"||e==="service-not-allowed"){if(!ear.ok)cfg.wake=false;st.micBlocked=true;paintEar();if(st.oneShot)capWhy="Dictation was blocked. Allow the microphone for Chrome in Android's settings."}
+    else if(st.oneShot&&e==="network")capWhy="They could not hear you. Dictation needs the internet.";
+    else if(st.oneShot&&e==="audio-capture")capWhy="The microphone was busy. Call again."};
+  rec.onend=function(){st.recOn=false;
+    if(st.oneShot&&!st.busy&&(ear.ok||capWhy)){var why=capWhy;capWhy="";endCapture();if(why)flash(why);return}
+    if(st.mode==="idle")statusEl.textContent=idleText();
+    if(wantRec())restartT=setTimeout(hear,350);else earStart()};
+  micBtn.hidden=false;
+}else{cfg.wake=false}
+micBtn.addEventListener("click",function(){if(!rec)return;if(st.oneShot){endCapture();return}
+  if(document.body.classList.contains("take"))skip();startCapture("")});
+
+/* the ear: it picks their names out of the room on this tablet itself, with no beeps, and nothing leaves the tablet */
+var EAR_WORDS=["jarvis","tron","a","able","about","above","after","again","against","age","ago","all","almost","alone","along","already","also","altar","alter","although","altogether","alton","always","among","an","and","another","answer","any","appear","apron","are","area","arm","army","artist","as","ask","at","back","be","bed","been","before","begin","behind","best","better","between","big","black","blue","body","book","both","box","bring","brought","build","busy","but","by","calendar","call","came","can","car","care","carve","center","certain","change","charge","charles","check","city","class","clear","client","clients","close","cold","come","common","complete","could","course","cut","dark","dawn","day","decide","deep","did","do","does","done","door","down","drawn","drive","driver","drone","during","each","early","electron","elton","email","end","enough","even","ever","every","face","fact","fall","family","far","farm","fast","feel","few","field","figure","fill","final","find","fine","first","five","food","for","force","found","four","free","friend","from","front","full","game","garden","gave","get","girl","give","go","gone","good","got","great","green","group","had","half","hand","happen","hard","harm","harvard","harvest","has","have","he","head","hear","heard","hello","help","her","here","hey","hi","high","him","his","hold","home","hour","house","how","i","idea","if","in","is","it","jar","jars","java","jersey","john","journey","just","keep","kind","knew","know","large","last","late","lead","leads","learn","leave","left","less","let","letter","life","light","like","line","list","listen","little","long","look","lot","love","machine","made","main","make","man","many","marvelous","matron","may","me","mean","meeting","men","might","mind","minute","miss","modern","money","more","morning","most","move","much","must","my","name","near","need","nervous","never","new","next","night","no","note","nothing","notice","now","of","off","office","often","oh","okay","old","on","once","one","only","open","or","order","other","our","out","over","own","page","paper","part","pass","patron","people","perhaps","person","piece","place","plan","play","please","point","possible","power","problem","pull","put","question","quick","reach","read","ready","real","record","remember","rest","right","road","ron","room","rule","run","said","same","saw","say","school","second","see","seem","send","serve","service","set","several","sharp","she","short","should","show","simple","since","sit","six","size","sleep","slow","small","so","some","soon","sorry","special","stand","start","state","stay","step","still","stop","story","street","strong","study","such","sure","table","take","talk","target","teach","tell","ten","test","than","thank","thanks","that","the","their","them","then","there","these","they","thing","think","this","those","though","thought","three","throne","through","thrown","time","to","today","together","told","tomorrow","ton","tone","tongue","tonight","too","took","top","toward","town","track","train","trains","tram","travel","travis","trend","trick","truck","true","trump","trunk","trust","try","turn","two","ultimate","ultra","under","until","up","upon","us","use","utter","very","voice","wait","walk","want","warm","was","watch","way","we","week","weight","well","went","were","what","when","where","which","while","white","who","whole","why","will","with","wonder","work","world","would","year","yes","yet","yo","you","young","your","[unk]"];
+var LEAD={hey:1,okay:1,hello:1,hi:1,yo:1,so:1,and:1,now:1,oh:1,"[unk]":1};
+function nameOf(text){var t=String(text||"").trim().split(/\s+/),k,s;
+  for(k=0;k<2;k++){if(k&&!LEAD.hasOwnProperty(t[0]))break;s=t.slice(k);if(!s.length||!s[0])continue;
+    if(s[0]==="jarvis")return "j";
+    if(s[0]==="tron"||s[0]==="ultra")return "u";
+    if(s[1]==="tron"&&/^(all|oh|old|out|whole|home|alt|a)$/.test(s[0]))return "u";
+    if(/^(all|oh|old|whole)$/.test(s[0])&&/^(drawn|drone)$/.test(s[1]||""))return "u";
+    if(/^(elton|alton)$/.test(s[0])&&s.length<=2)return "u"}
+  return ""}
+function paintEar(){var note=!SR?"This browser cannot take dictation. Open the app in Chrome to talk to them. You can still type."
+    :st.micBlocked?"The microphone was blocked. Allow it for this site in Chrome's settings, then switch this back on."
+    :!cfg.wake?"Off. Tap the talk button when you want to speak."
+    :ear.loading?"Loading their ears. The first time this downloads about 40 MB, so give it a minute on Wi-Fi."
+    :ear.ok?"Say Jarvis or Ultron, wait for the answer, then speak. Their names are picked up on this tablet itself. Nothing you say leaves it until you call one of them."
+    :ear.failed?ear.failed+" Using the simpler listener instead, which may beep each time it restarts."
+    :"Starts after the first tap.";
+  micNote.textContent=note;earLog.textContent=ear.heard.length?"Last heard:\n"+ear.heard.join("\n"):""}
+function earFail(){ear.loading=false;ear.ok=false;ear.failed="Their ears could not load.";paintEar();if(st.mode==="idle")setMode("idle");hear()}
+function earBoot(){if(ear.boot||!cfg.wake||!SR||!navigator.mediaDevices||!(window.AudioContext||window.webkitAudioContext))return;ear.boot=true;ear.loading=true;paintEar();
+  try{var AC=window.AudioContext||window.webkitAudioContext;if(!ear.ctx)ear.ctx=new AC()}catch(e){}
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){try{s.getTracks().forEach(function(t){t.stop()})}catch(e){}},function(){st.micBlocked=true;paintEar()});
+  var s=document.createElement("script");s.src="ear/vosk.js";s.onerror=earFail;
+  s.onload=function(){try{window.Vosk.createModel("ear/model.tar.gz").then(function(model){ear.model=model;ear.ok=true;ear.loading=false;deaf();paintEar();earStart();if(st.mode==="idle")setMode("idle")},earFail)}catch(e){earFail()}};
+  document.head.appendChild(s)}
+function earFlush(){ear.hold=Date.now()+700;try{if(ear.rec)ear.rec.retrieveFinalResult()}catch(e){}}
+function earStop(){ear.tok++;ear.live=false;earFlush();try{if(ear.src)ear.src.disconnect()}catch(e){}ear.src=null;if(ear.stream){try{ear.stream.getTracks().forEach(function(t){t.stop()})}catch(e){}ear.stream=null}}
+function earStart(){if(!ear.ok||ear.live||!st.started||!cfg.wake||st.recOn||st.oneShot||document.hidden)return;ear.live=true;var tk=++ear.tok;
+  navigator.mediaDevices.getUserMedia({video:false,audio:{echoCancellation:false,noiseSuppression:true,autoGainControl:true,channelCount:1}}).then(function(stream){
+    if(tk!==ear.tok||!ear.live){try{stream.getTracks().forEach(function(t){t.stop()})}catch(e){}return}
+    ear.stream=stream;if(!ear.ctx){var AC=window.AudioContext||window.webkitAudioContext;ear.ctx=new AC()}
+    if(ear.ctx.state==="suspended")ear.ctx.resume();
+    if(!ear.rec){ear.rec=new ear.model.KaldiRecognizer(ear.ctx.sampleRate,JSON.stringify(EAR_WORDS));ear.rec.on("result",function(m){earHeard(m&&m.result&&m.result.text)})}
+    if(!ear.node){ear.node=ear.ctx.createScriptProcessor(4096,1,1);ear.mute=ear.ctx.createGain();ear.mute.gain.value=0;ear.node.connect(ear.mute);ear.mute.connect(ear.ctx.destination);
+      ear.node.onaudioprocess=function(e){ear.beat=Date.now();if(ear.live&&ear.rec&&!st.speaking&&ear.beat>ear.hold){try{ear.rec.acceptWaveform(e.inputBuffer)}catch(x){}}}}
+    ear.beat=Date.now();try{stream.getAudioTracks()[0].onended=function(){if(ear.stream===stream)earStop()}}catch(e){}
+    ear.src=ear.ctx.createMediaStreamSource(stream);ear.src.connect(ear.node);if(st.mode==="idle")setMode("idle")},
+  function(){if(tk!==ear.tok)return;ear.live=false;st.micBlocked=true;paintEar();if(st.mode==="idle")setMode("idle")})}
+setInterval(function(){if(!st.started||document.hidden)return;
+  if("wakeLock" in navigator&&(!lock||lock.released))awake();
+  if(!ear.ok||!cfg.wake)return;
+  if(ear.ctx&&ear.ctx.state==="suspended"){try{ear.ctx.resume()}catch(e){}}
+  if(ear.live&&ear.src&&Date.now()-ear.beat>15000)earStop();
+  if(st.recOn&&!st.oneShot){if(++stuck>1){stuck=0;st.recOn=false}else{try{rec.abort()}catch(e){}}}else stuck=0;
+  earStart()},5000);
+function earHeard(text){text=String(text||"").replace(/\s+/g," ").trim();if(!text||/^(\[unk\] ?)+$/.test(text))return;
+  ear.heard.unshift(hhmm(Date.now())+"  "+text.slice(0,70));ear.heard=ear.heard.slice(0,4);if(!menu.hidden)paintEar();
+  if(!st.started||st.busy||st.speaking||st.mode!=="idle"||st.oneShot||st.recOn||!menu.hidden)return;
+  var who=nameOf(text);if(!who)return;
+  if(!getKey()){statusEl.textContent="Add your Claude key in Menu, Setup";return}
+  startCapture(who,text.split(" ").length>4)}
 
 /* ---------- memory, tasks, log ---------- */
 var factsEl=$("#facts"),memNote=$("#memNote"),tasksEl=$("#tasks"),logEl=$("#log");
-function paintFacts(){applyLean();factsEl.textContent="";memNote.textContent=st.facts.length?"Kept on this tablet only.":"Nothing yet. Tell them about yourself and it will appear here.";
+function paintFacts(){applyLean();factsEl.textContent="";memNote.textContent=st.facts.length?(ghTok()?"Their briefing comes from your private brain. What you tell them is kept here and copied there.":"Kept on this tablet only."):"Nothing yet. Tell them about yourself and it will appear here.";
   st.facts.forEach(function(f){var li=el("li");li.appendChild(el("span",null,f.text));var b=el("button",null,"Forget");b.type="button";
-    b.addEventListener("click",function(){st.facts=st.facts.filter(function(x){return x!==f});paintFacts();keep()});li.appendChild(b);factsEl.appendChild(li)})}
+    b.addEventListener("click",function(){if(f.brain){st.hide[f.id]=1;store("hide",st.hide)}st.facts=st.facts.filter(function(x){return x!==f});paintFacts();keep()});li.appendChild(b);factsEl.appendChild(li)})}
 function addFact(text,quiet){text=String(text).trim().slice(0,300);if(!text)return;
   if(!quiet&&st.facts.some(function(f){return f.text.toLowerCase()===text.toLowerCase()}))return;
   st.facts.unshift({id:uid(),t:Date.now(),text:text});paintFacts();if(!quiet)addLog(JN+" remembered: "+text);keep()}
@@ -410,7 +491,7 @@ var GM="https://gmail.googleapis.com/gmail/v1/users/me/",GD="https://www.googlea
 var tok=load("tok",{}),renewing={};
 function saveTok(){store("tok",tok)}
 function live(p){return !!(tok[p]&&tok[p].on&&cfg[PROV[p].id])}
-function mscope(){return "offline_access User.Read Mail.Read Calendars.Read Files.Read"+(cfg.shared?" Mail.Read.Shared":"")}
+function mscope(){return "offline_access User.Read Mail.Read Mail.Send Calendars.Read Files.Read"+(cfg.shared?" Mail.Read.Shared":"")}
 function rnd(n){var a=new Uint8Array(n);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(b){return("0"+b.toString(16)).slice(-2)}).join("")}
 function b64u(buf){return btoa(String.fromCharCode.apply(null,new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
 function challenge(v){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(v)).then(b64u)}
@@ -448,7 +529,7 @@ function api(p,url,opt){return getTok(p).then(function(at){if(!at)throw{need:p};
   return fetch(url,init).then(function(r){if(r.status===401){tok[p].at="";saveTok();throw{need:p}}if(!r.ok)return r.text().then(function(x){throw{status:r.status,detail:String(x).slice(0,200)}});return raw?r.text():r.json()})})}
 function whoami(p){var job=p==="g"?api("g",GM+"profile").then(function(d){return d.emailAddress}):p==="m"?api("m",GR+"me?$select=mail,userPrincipalName").then(function(d){return d.mail||d.userPrincipalName}):api("d","https://api.dropboxapi.com/2/users/get_current_account",{method:"POST"}).then(function(d){return d.email});
   return job.then(function(v){tok[p].hint=v||"";saveTok()},function(){})}
-function paintConn(){$("#connNote").textContent="They can read these accounts and cannot change anything in them. When you register each app, give it this redirect address: "+REDIR;
+function paintConn(){$("#connNote").textContent="They can read these accounts and change nothing in them. With Microsoft connected, an email leaves your Outlook only when you tap Approve. When you register each app, give it this redirect address: "+REDIR;
   ["g","m","d"].forEach(function(p){var t=tok[p]||{},on=live(p);
     $("#"+p+"St").textContent=!on?"Not connected.":t.stale?"Needs reconnecting"+(t.hint?" ("+t.hint+")":"")+". Tap Reconnect.":"Connected"+(t.hint?" as "+t.hint:"")+".";
     $("#"+p+"Go").textContent=on?"Reconnect":"Connect";$("#"+p+"Off").hidden=!on})}
@@ -521,22 +602,83 @@ function ping(text){var t=String(cfg.topic||"").replace(/[^A-Za-z0-9_-]/g,"").sl
 function addDraft(d){d.id=uid();d.t=Date.now();d.state="wait";st.drafts.unshift(d);paintDrafts();addLog((d.by==="u"?"Ultron":JN)+" prepared "+label(d)+". It waits for your approval.");ping("Something is waiting for your approval on the tablet.");keep()}
 function approve(d,url){var first=d.state==="wait";d.state="open";d.at=Date.now();if(first)addLog("You approved "+label(d)+". It opened in your own app for you to send.");paintDrafts();keep();if(st.mode==="idle")setMode("idle");
   if(/^mailto:/.test(url))location.href=url;else window.open(url,"_blank","noopener")}
-function paintDrafts(){var n=waiting();draftsEl.textContent="";$("#waitHint").hidden=st.drafts.length>0;$("#waitTab").textContent=n?"Waiting ("+n+")":"Waiting";menuBtn.textContent=n?"Menu ("+n+")":"Menu";
-  st.drafts.forEach(function(d){var open=d.state==="wait",c=el("article","draft"+(open?"":" sent")),who=d.by==="u"?"Ultron":JN,tail=open?"  ·  waiting":"  ·  opened "+hhmm(d.at),text,a=el("div","acts");
-    if(d.kind==="email"){c.appendChild(el("h4",null,who+"  ·  Email"+tail));c.appendChild(el("p",null,"To: "+(d.to||"you fill this in")+"\nSubject: "+d.subject));c.appendChild(el("p",null,d.body));text=d.subject+"\n\n"+d.body;
-      a.appendChild(chip(open?"Approve and open in mail":"Open again",function(){approve(d,"mailto:"+d.to+"?subject="+encodeURIComponent(d.subject)+"&body="+encodeURIComponent(d.body))}))}
-    else{c.appendChild(el("h4",null,who+"  ·  Calendar"+tail));c.appendChild(el("p",null,d.title+"\n"+when(d.start)+(d.end?" to "+when(d.end):"")));if(d.notes)c.appendChild(el("p",null,d.notes));text=d.title+"\n"+when(d.start)+(d.notes?"\n"+d.notes:"");
-      a.appendChild(chip(open?"Approve and open in calendar":"Open again",function(){approve(d,"https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent(d.title)+"&dates="+stamp(d.start)+"/"+stamp(d.end||d.start)+"&details="+encodeURIComponent(d.notes))}))}
-    a.appendChild(chip("Copy",function(){if(navigator.clipboard)navigator.clipboard.writeText(text).catch(function(){})}));
-    a.appendChild(chip("Discard",function(){st.drafts=st.drafts.filter(function(x){return x!==d});addLog("You discarded "+label(d)+".");paintDrafts();keep();if(st.mode==="idle")setMode("idle")}));
+function canSend(d){return d.kind==="email"&&d.state==="wait"&&!!d.to&&MAIL.test(d.to)&&!!d.subject&&!!d.body&&live("m")&&!tok.m.stale}
+function sendable(){return st.drafts.filter(canSend)}
+function sendDraft(d){if(!canSend(d))return Promise.resolve(false);d.state="sending";d.err="";paintDrafts();
+  return api("m",GR+"me/sendMail",{method:"POST",raw:true,headers:{"content-type":"application/json"},body:JSON.stringify({message:{subject:d.subject.slice(0,250),body:{contentType:"Text",content:d.body},toRecipients:[{emailAddress:{address:d.to}}]},saveToSentItems:true})})
+    .then(function(){d.state="sent";d.at=Date.now();addLog("You approved and sent "+label(d)+" from your Outlook.");paintDrafts();keep();if(st.mode==="idle")setMode("idle");return true},
+      function(e){var sure=!!(e&&(e.need||(e.status>=400&&e.status<500)));
+        if(sure){d.state="wait";d.err=e.need?"Not sent. Microsoft needs reconnecting in Menu, Setup.":e.status===403?"Not sent. Outlook refused. Reconnect Microsoft in Setup so it can ask for permission to send.":e.status===429?"Not sent. Outlook asked to slow down. Try again in a minute.":"Not sent. Outlook refused this email. Check the address."}
+        else{d.state="unsure";d.at=Date.now();d.err="This may or may not have been sent. Check Sent Items in Outlook before you try again."}
+        addLog((sure?"Could not send ":"Unsure whether this was sent: ")+label(d)+".");paintDrafts();keep();return false})}
+var allBtn=$("#sendAll"),allArm=0;
+function paintDrafts(){var n=waiting(),q=sendable().length;draftsEl.textContent="";$("#waitHint").hidden=st.drafts.length>0;$("#waitTab").textContent=n?"Waiting ("+n+")":"Waiting";menuBtn.textContent=n?"Menu ("+n+")":"Menu";
+  allBtn.hidden=q<2;allBtn.textContent=Date.now()<allArm?"Tap again to send "+q+" emails":"Approve and send all "+q;
+  st.drafts.forEach(function(d){var s=d.state,open=s==="wait",c=el("article","draft"+(open||s==="sending"||s==="unsure"?"":" sent")),who=d.by==="u"?"Ultron":JN,
+      tail="  ·  "+(open?"waiting":s==="sending"?"sending":s==="sent"?"sent "+hhmm(d.at):s==="unsure"?"check Sent Items":"opened "+hhmm(d.at)),text,a=el("div","acts");
+    if(d.kind==="email"){c.appendChild(el("h4",null,who+"  ·  Email"+tail));if(d.note)c.appendChild(el("p","why",d.note));c.appendChild(el("p",null,"To: "+(d.to||"you fill this in")+"\nSubject: "+d.subject));c.appendChild(el("p",null,d.body));if(d.err)c.appendChild(el("p","bad",d.err));text=d.subject+"\n\n"+d.body;
+      if(canSend(d))a.appendChild(chip("Approve and send",function(){sendDraft(d)}));
+      if(s!=="sending")a.appendChild(chip(open?(canSend(d)?"Open in mail instead":"Approve and open in mail"):"Open in mail",function(){approve(d,"mailto:"+d.to+"?subject="+encodeURIComponent(d.subject)+"&body="+encodeURIComponent(d.body))}))}
+    else{c.appendChild(el("h4",null,who+"  ·  Calendar"+tail));if(d.note)c.appendChild(el("p","why",d.note));c.appendChild(el("p",null,d.title+"\n"+when(d.start)+(d.end?" to "+when(d.end):"")));if(d.notes)c.appendChild(el("p",null,d.notes));text=d.title+"\n"+when(d.start)+(d.notes?"\n"+d.notes:"");
+      a.appendChild(chip(open?"Approve and open in calendar":"Open again",function(){approve(d,"https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent(d.title)+"&dates="+stamp(d.start)+"/"+stamp(d.end||d.start)+"&details="+encodeURIComponent(d.notes||""))}))}
+    if(s!=="sending"){a.appendChild(chip("Copy",function(){if(navigator.clipboard)navigator.clipboard.writeText(text).catch(function(){})}));
+      a.appendChild(chip("Discard",function(){st.drafts=st.drafts.filter(function(x){return x!==d});addLog("You discarded "+label(d)+".");paintDrafts();keep();if(st.mode==="idle")setMode("idle")}))}
     c.appendChild(a);draftsEl.appendChild(c)})}
+allBtn.addEventListener("click",function(){var list=sendable();if(list.length<2)return;
+  if(Date.now()>allArm){allArm=Date.now()+6000;paintDrafts();setTimeout(paintDrafts,6200);return}
+  allArm=0;allBtn.hidden=true;var halt=false;list.reduce(function(p,d){return p.then(function(){if(halt)return;return sendDraft(d).then(function(ok){if(!ok){halt=true;flash("Sending stopped at the first problem. The rest are still waiting.");return}return new Promise(function(r){setTimeout(r,2500)})})})},Promise.resolve())});
+
+/* ---------- their brain: a private repository that the morning run writes and this tablet reads ---------- */
+var BRAIN="HOWebFoundations/jarvis-ultron-brain",brain={ok:false,at:0,err:"",busy:false,sent:load("sent",""),heard:load("heard",[])};
+function sig(s){var x=5381,i;for(i=0;i<s.length;i++)x=((x<<5)+x+s.charCodeAt(i))|0;return s.length+":"+x}
+function ghTok(){try{return localStorage.getItem("ju.gh")||""}catch(e){return ""}}
+function gh(path,init){var t=ghTok();if(!t)return Promise.reject({code:"notoken"});init=init||{};
+  return fetch("https://api.github.com/repos/"+BRAIN+"/contents/"+path,{method:init.method||"GET",cache:"no-store",headers:{Authorization:"Bearer "+t,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},body:init.body})
+    .then(function(r){if(r.status===404&&!init.method)return null;if(!r.ok)throw{code:r.status};return r.json()})}
+function utf8b64(s){var a=new TextEncoder().encode(s),b="",i;for(i=0;i<a.length;i++)b+=String.fromCharCode(a[i]);return btoa(b)}
+function ghRead(path){return gh(path).then(function(f){if(!f||typeof f.content!=="string")return null;try{return JSON.parse(b64text(f.content.replace(/\s/g,"")))}catch(e){return null}})}
+function ghWrite(path,obj,msg){return gh(path).then(function(f){var body={message:msg,content:utf8b64(JSON.stringify(obj,null,1))};if(f&&f.sha)body.sha=f.sha;return gh(path,{method:"PUT",body:JSON.stringify(body)})})}
+function takeFacts(list){var ids={},have={};st.facts.forEach(function(f){have[f.id]=f});
+  list.slice(0,400).forEach(function(x){if(!x||typeof x.text!=="string")return;var id=clean(String(x.id||""),40),text=x.text.trim().slice(0,400);if(!id||!text)return;ids[id]=1;if(st.hide[id])return;
+    if(have[id]){have[id].text=text;have[id].brain=true}else st.facts.push({id:id,t:typeof x.t==="number"?x.t:0,text:text,brain:true})});
+  st.facts=st.facts.filter(function(f){return !f.brain||ids[f.id]});st.facts.sort(function(a,b){return(b.t||0)-(a.t||0)});paintFacts()}
+function takeRun(run){var id=clean(String(run.id||""),40),n=0,base=Date.now();if(!id)return;
+  (Array.isArray(run.drafts)?run.drafts:[]).slice(0,80).forEach(function(x){if(!x||typeof x!=="object")return;var did=clean(String(x.id||""),60);if(!did||st.seen[did])return;
+    var d=draftsOf([x])[0];st.seen[did]=1;if(!d)return;d.id=did;d.t=base-n;d.state="wait";d.note=clean(x.note,700);st.drafts.push(d);n++});
+  if(n)st.drafts.sort(function(a,b){return(b.t||0)-(a.t||0)});
+  (Array.isArray(run.tasks)?run.tasks:[]).slice(0,30).forEach(function(x,i){var tid=x&&clean(String(x.id||""),60),text=x&&clean(x.text,200);if(!tid||!text||st.seen[tid])return;st.seen[tid]=1;st.tasks.push({id:tid,t:base-i,text:text,done:false})});
+  st.tasks.sort(function(a,b){return(b.t||0)-(a.t||0)});
+  (Array.isArray(run.log)?run.log:[]).slice(0,30).forEach(function(x){var lid=x&&clean(String(x.id||""),60),text=x&&clean(x.text,260);if(!lid||!text||st.seen[lid])return;st.seen[lid]=1;st.log.unshift({id:lid,t:typeof x.t==="number"?x.t:Date.now(),text:text})});
+  var rp=run.report,age=Date.now()-(typeof run.t==="number"?run.t:0);
+  if(rp&&typeof rp==="object"&&brain.heard.indexOf(id)<0){var j=clean(rp.jarvis,2400),u=clean(rp.ultron,2400);
+    if((j||u)&&age<36*3600000)st.report={id:id,title:clean(rp.title,80)||"Morning report",j:j,u:u};else{brain.heard.push(id);store("heard",brain.heard.slice(-40))}}
+  paintDrafts();paintTasks();paintLog()}
+function pull(){if(!ghTok()||brain.busy){paintBrain();return Promise.resolve()}brain.busy=true;
+  return Promise.all([ghRead("brain/facts.json"),ghRead("inbox/latest.json")]).then(function(r){brain.ok=true;brain.err="";brain.at=Date.now();var was=dirty;
+      if(Array.isArray(r[0]))takeFacts(r[0]);if(r[1]&&typeof r[1]==="object")takeRun(r[1]);keep();dirty=was},
+    function(e){var c=e&&e.code;brain.ok=false;brain.at=Date.now();brain.err=c===401?"GitHub rejected the key. Make a new one and paste it here.":c===403||c===404?"The key cannot open the brain. It needs read and write access to that repository's contents.":"The brain could not be reached just now. It will try again."})
+    .then(function(){brain.busy=false;paintBrain();if(st.mode==="idle")setMode("idle");tellReport()})}
+function tellReport(){var r=st.report;if(!r||!st.started||st.busy||st.speaking||st.mode!=="idle"||st.oneShot||!menu.hidden)return;st.report=null;
+  brain.heard.push(r.id);brain.heard=brain.heard.slice(-40);store("heard",brain.heard);store("briefDay",today());
+  var turn={id:uid(),t:Date.now(),you:r.title,j:r.j,u:r.u,side:null,pending:false};st.turns.push(turn);paintHistory();addLog("They gave you their report: "+r.title+".");keep();playTurn(turn)}
+function pushState(){if(!ghTok()||!dirty||brain.busy)return;
+  var body={facts:st.facts.filter(function(f){return !f.brain}).slice(0,200).map(function(f){return{id:f.id,t:f.t,text:f.text}}),
+      tasks:st.tasks.slice(0,100).map(function(k){return{id:k.id,t:k.t,text:k.text,done:!!k.done}}),
+      drafts:st.drafts.slice(0,150).map(function(d){return{id:d.id,state:d.state,at:d.at||0,kind:d.kind,by:d.by,to:d.to||"",subject:d.subject||d.title||""}})},s=JSON.stringify(body);
+  dirty=false;if(sig(s)===brain.sent)return;body.t=Date.now();
+  ghWrite("tablet/state.json",body,"Tablet state").then(function(){brain.sent=sig(s);store("sent",brain.sent)},function(){dirty=true})}
+function paintBrain(){$("#ghNote").textContent=!ghTok()?"No key saved. With it they load their briefing on your business and whatever the morning run prepared. The key stays on this tablet."
+  :brain.err?brain.err:brain.ok?"Connected to your private brain. Last checked at "+hhmm(brain.at)+".":"Checking the brain."}
+$("#ghSave").addEventListener("click",function(){var v=$("#ghIn").value.trim();if(!v)return;try{localStorage.setItem("ju.gh",v)}catch(e){}$("#ghIn").value="";brain.err="";brain.ok=false;paintBrain();paintFacts();pull()});
+$("#ghDrop").addEventListener("click",function(){try{localStorage.removeItem("ju.gh")}catch(e){}brain.ok=false;brain.err="";paintBrain();paintFacts()});
+setInterval(function(){if(!document.hidden)pull()},600000);setInterval(tellReport,20000);setInterval(pushState,180000);
 
 /* ---------- always on, and speaking first ---------- */
 var lock=null;
 function awake(){if(!("wakeLock" in navigator)||document.hidden)return;navigator.wakeLock.request("screen").then(function(l){lock=l}).catch(function(){})}
-document.addEventListener("visibilitychange",function(){if(!document.hidden&&st.started){awake();hear()}});
+document.addEventListener("visibilitychange",function(){if(document.hidden){earStop();return}if(st.started){awake();hear();earStart();pull()}});
 function today(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
-function maybeBrief(){if(!cfg.brief||!st.started||st.busy||st.speaking||st.mode!=="idle"||!getKey())return;
+function maybeBrief(){if(st.report)return tellReport();if(ghTok()&&!brain.at)return;if(!cfg.brief||!st.started||st.busy||st.speaking||st.mode!=="idle"||st.oneShot||!getKey())return;
   if(load("briefDay","")===today()||hhmm(Date.now())<cfg.briefAt)return;store("briefDay",today());ping("Your morning brief is starting on the tablet.");
   send("This is the app speaking, not the user. Open the day unprompted. If mail or calendar tools are available, first check today's calendar and the unread mail. Jarvis greets him and gives a short brief built from those, his open tasks and what you remember. Ultron adds one sharp push about the boldest thing he could do today. If you know almost nothing about him yet, Jarvis says so and asks what he is working on.","Morning brief")}
 setInterval(maybeBrief,60000);
@@ -544,7 +686,7 @@ setInterval(maybeBrief,60000);
 /* ---------- controls ---------- */
 gate.addEventListener("click",function(){gate.hidden=true;st.started=true;awake();
   if(synth){try{var u=new SpeechSynthesisUtterance(" ");u.volume=0;synth.speak(u)}catch(e){}}
-  setMode("idle");hear();setTimeout(maybeBrief,1500);if(!getKey()){pane("pSet");menu.hidden=false}});
+  setMode("idle");earBoot();hear();pull();setTimeout(maybeBrief,5000);if(!getKey()){pane("pSet");menu.hidden=false}});
 function grow(){input.style.height="auto";input.style.height=Math.min(input.scrollHeight+2,120)+"px"}
 input.addEventListener("input",grow);
 input.addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
@@ -553,14 +695,14 @@ keyBtn.addEventListener("click",function(){typing(dock.hidden)});
 var menu=$("#menu");
 function pane(id){document.querySelectorAll(".pane").forEach(function(p){p.classList.toggle("on",p.id===id)});document.querySelectorAll("#tabs button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.pane===id?"true":"false")})}
 $("#tabs").addEventListener("click",function(e){var b=e.target.closest("button");if(b)pane(b.dataset.pane)});
-$("#menuBtn").addEventListener("click",function(){paintFacts();paintHistory();paintKey();paintDrafts();if(waiting())pane("pWait");deaf();menu.hidden=false});
-function closeMenu(){menu.hidden=true;hear()}
+$("#menuBtn").addEventListener("click",function(){paintFacts();paintHistory();paintKey();paintDrafts();paintBrain();paintEar();if(waiting())pane("pWait");if(st.oneShot)endCapture();else deaf();menu.hidden=false});
+function closeMenu(){menu.hidden=true;hear();earStart();tellReport()}
 $("#menuClose").addEventListener("click",closeMenu);menu.addEventListener("click",function(e){if(e.target===menu)closeMenu()});
 function paintKey(){$("#keyNote").textContent=getKey()?"A key is saved on this tablet. It is sent only to Claude. Set a monthly spend limit on it in the Claude Console.":"No key saved. Create one in the Claude Console, paste it here and press Save. It stays on this tablet."}
 $("#keySave").addEventListener("click",function(){var v=$("#keyIn").value.trim();if(!v)return;try{localStorage.setItem("ju.key",v)}catch(e){}$("#keyIn").value="";paintKey();errNote.hidden=true;if(st.mode==="idle")setMode("idle")});
 $("#keyDrop").addEventListener("click",function(){try{localStorage.removeItem("ju.key")}catch(e){}paintKey();if(st.mode==="idle")setMode("idle")});
 function bind(id,key,num){var e=$(id);if(e.type==="checkbox")e.checked=!!cfg[key];else e.value=cfg[key];
-  e.addEventListener("change",function(){cfg[key]=e.type==="checkbox"?e.checked:num?parseFloat(e.value):String(e.value).trim();store("cfg",cfg);if(key==="wake"){if(cfg.wake)hear();else deaf();if(st.mode==="idle")setMode("idle")}})}
+  e.addEventListener("change",function(){cfg[key]=e.type==="checkbox"?e.checked:num?parseFloat(e.value):String(e.value).trim();store("cfg",cfg);if(key==="wake"){if(cfg.wake){st.micBlocked=false;earBoot();earStart();hear()}else{earStop();deaf()}paintEar();if(st.mode==="idle")setMode("idle")}})}
 bind("#modelIn","model");bind("#webIn","web");bind("#topicIn","topic");bind("#gidIn","gid");bind("#midIn","mid");bind("#didIn","did");bind("#sharedIn","shared");
 ["g","m","d"].forEach(function(p){$("#"+p+"Go").addEventListener("click",function(){connect(p)});
   $("#"+p+"Off").addEventListener("click",function(){delete tok[p];saveTok();addLog(PROV[p].name+" disconnected.");keep();paintConn()})});
@@ -568,7 +710,7 @@ $("#topicT").addEventListener("click",function(){cfg.topic=$("#topicIn").value.t
 bind("#wakeIn","wake");bind("#briefIn","brief");bind("#briefAt","briefAt");bind("#vjIn","vj");bind("#vuIn","vu");bind("#vjP","pj",1);bind("#vjR","rj",1);bind("#vuP","pu",1);bind("#vuR","ru",1);
 function test(who){if(!synth)return;synth.cancel();var u=new SpeechSynthesisUtterance(who==="j"?"Very good, sir. I shall keep you out of trouble.":"Safe is a small word. You were not built for it."),v=pick(who);if(v){u.voice=v;u.lang=v.lang}u.pitch=who==="j"?cfg.pj:cfg.pu;u.rate=who==="j"?cfg.rj:cfg.ru;synth.speak(u)}
 $("#vjT").addEventListener("click",function(){test("j")});$("#vuT").addEventListener("click",function(){test("u")});
-paintTasks();paintLog();paintFacts();paintHistory();paintKey();paintDrafts();paintConn();
+paintTasks();paintLog();paintFacts();paintHistory();paintKey();paintDrafts();paintConn();paintBrain();paintEar();
 if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){})}
 })();
 </script>
