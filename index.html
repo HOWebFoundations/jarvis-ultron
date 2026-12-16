@@ -678,7 +678,7 @@ var lock=null;
 function awake(){if(!("wakeLock" in navigator)||document.hidden)return;navigator.wakeLock.request("screen").then(function(l){lock=l}).catch(function(){})}
 document.addEventListener("visibilitychange",function(){if(document.hidden){earStop();return}if(st.started){awake();hear();earStart();pull()}});
 function today(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
-function maybeBrief(){if(st.report)return tellReport();if(ghTok()&&!brain.at)return;if(!cfg.brief||!st.started||st.busy||st.speaking||st.mode!=="idle"||st.oneShot||!getKey())return;
+function maybeBrief(){if(st.report)return tellReport();if(ghTok()&&!brain.at)return;if(!cfg.brief||!st.started||st.busy||st.speaking||st.mode!=="idle"||st.oneShot||!menu.hidden||!getKey())return;
   if(load("briefDay","")===today()||hhmm(Date.now())<cfg.briefAt)return;store("briefDay",today());ping("Your morning brief is starting on the tablet.");
   send("This is the app speaking, not the user. Open the day unprompted. If mail or calendar tools are available, first check today's calendar and the unread mail. Jarvis greets him and gives a short brief built from those, his open tasks and what you remember. Ultron adds one sharp push about the boldest thing he could do today. If you know almost nothing about him yet, Jarvis says so and asks what he is working on.","Morning brief")}
 setInterval(maybeBrief,60000);
