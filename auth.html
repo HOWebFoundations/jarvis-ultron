@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Signing in</title>
+<style>html,body{height:100%;margin:0;background:#000;color:#8C9A93;font:14px/1.5 system-ui,sans-serif;display:grid;place-items:center}</style>
+</head>
+<body>
+<p>Signing in</p>
+<script>
+(function(){
+  var reply={ju:"auth",hash:location.hash,search:location.search};
+  if(window.parent!==window){try{window.parent.postMessage(reply,location.origin)}catch(e){}return}
+  try{sessionStorage.setItem("ju.auth",JSON.stringify(reply))}catch(e){}
+  location.replace("./");
+})();
+</script>
+</body>
+</html>
