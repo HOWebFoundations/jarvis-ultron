@@ -154,6 +154,7 @@ body.call-j .half.j .film,body.call-u .half.u .film{--b:1.3}
 #holoText b{display:block;margin-bottom:7px;font:600 10px/1 var(--f-m);letter-spacing:.3em;text-transform:uppercase}
 .tags{position:absolute;inset:0;z-index:2;pointer-events:none}
 .tag{position:absolute;transform:translate(-50%,-100%);max-width:min(300px,42vw);padding:8px 12px;background:rgba(0,10,14,.84);border:1px solid var(--c);border-left-width:3px;font:400 13px/1.4 var(--f-ui);color:var(--bone);animation:tin .35s ease-out}
+.tag.below{transform:translate(-50%,0);animation:tinb .35s ease-out}
 .tag b{display:block;margin-bottom:5px;font:600 10px/1 var(--f-m);letter-spacing:.24em;text-transform:uppercase;color:var(--c)}
 .seatCard{position:absolute;z-index:5;right:12px;top:62px;bottom:12px;width:min(380px,calc(100% - 24px));overflow:auto;padding:16px;background:rgba(4,10,12,.95);border:1px solid var(--c,#60C8FF);box-shadow:0 0 40px rgba(0,0,0,.6)}
 .seatCard header{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -168,6 +169,7 @@ body.call-j .half.j .film,body.call-u .half.u .film{--b:1.3}
 @keyframes rblink{50%{opacity:.2}}
 @keyframes rin{from{opacity:0;transform:translateY(-6px)}}
 @keyframes tin{from{opacity:0;transform:translate(-50%,-85%)}}
+@keyframes tinb{from{opacity:0;transform:translate(-50%,-12%)}}
 @keyframes holo{0%,100%{opacity:.96}47%{opacity:.9}49%{opacity:.62}51%{opacity:.94}}
 </style>
 </head>
@@ -1093,7 +1095,7 @@ function drawTable(now){var F=holoFit(),t=now/1000,cx=F.ox+HP.c[0]*F.s,cy=F.oy+H
 function placeOverlays(){var war=R.mode==="war"&&!!R.focus&&!room.hidden;visor.hidden=!war;holo.hidden=R.mode!=="table"||room.hidden;if(R.mode!=="table")tagsEl.textContent="";
   var lb=$("#visorWho");if(R.focus){lb.textContent=seatLabel(R.focus)+" // "+(R.focus==="jarvis"||R.focus==="ultron"?"Core":DEPT[R.focus]||"");lb.style.color=rgba(SC[R.focus],1)}if(!war)VS.k="";
   meetBtn.textContent=R.meet&&R.meet.state==="listen"?"I'm done talking":"Call a meeting";meetBtn.disabled=!!(R.meet&&R.meet.state!=="listen")}
-function tag(id,text,ms){var L=tableLayout(),k=L.seat[id];if(!k)return;var d=el("div","tag");d.style.left=Math.max(16,Math.min(84,k.x/R.W*100)).toFixed(1)+"%";d.style.top=Math.max(14,(k.y-k.s*.7)/R.H*100).toFixed(1)+"%";d.style.setProperty("--c",rgba(SC[id],1));
+function tag(id,text,ms){var L=tableLayout(),k=L.seat[id];if(!k)return;var low=k.y<R.H*.45,d=el("div",low?"tag below":"tag");d.style.left=Math.max(16,Math.min(84,k.x/R.W*100)).toFixed(1)+"%";d.style.top=(low?(k.y+k.s*.62+18)/R.H*100:Math.max(14,(k.y-k.s*.7)/R.H*100)).toFixed(1)+"%";d.style.setProperty("--c",rgba(SC[id],1));
   d.appendChild(el("b",null,seatLabel(id)));d.appendChild(el("span",null,text));tagsEl.textContent="";tagsEl.appendChild(d);if(ms)setTimeout(function(){if(d.parentNode)d.remove()},ms)}
 /* sound: a low whoosh when a seat comes forward, a soft tone when work finishes */
 var actx=null;function sfx(kind){if(!st.started)return;try{var AC=window.AudioContext||window.webkitAudioContext;if(!actx)actx=new AC();if(actx.state==="suspended")actx.resume();var t=actx.currentTime;
