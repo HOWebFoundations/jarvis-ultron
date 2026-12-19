@@ -1043,8 +1043,11 @@ function emblem(id,x,y,s,a){var im=pic(id);if(!im||!im.complete||!im.naturalWidt
     x2.globalCompositeOperation="destination-in";x2.fillStyle=m.g;x2.fillRect(0,0,512,512);
     c2.drawImage(m,x-s*k[4]/2,y-s*k[4]/2,s*k[4],s*k[4])}else c2.drawImage(im,x-s/2,y-s/2,s,s);c2.restore()}
 var SPR={};
-function sprite(id){var sp=SPR[id];if(sp)return sp;var im=pic(id);if(!im||!im.complete||!im.naturalWidth)return null;var N=320,cv1=document.createElement("canvas");cv1.width=cv1.height=N;var x=cv1.getContext("2d"),d;x.drawImage(im,0,0,N,N);try{d=x.getImageData(0,0,N,N)}catch(e){return null}var p=d.data;
-  for(var i=0;i<p.length;i+=4){var r=p[i],g=p[i+1],b=p[i+2],mx=r>g?(r>b?r:b):(g>b?g:b),al=(mx-10)/110;al=al<=0?0:al>=1?1:Math.pow(al,.75);if(al>0){var q=1/Math.max(al,.04);p[i]=Math.min(255,r*q);p[i+1]=Math.min(255,g*q);p[i+2]=Math.min(255,b*q)}p[i+3]=Math.round(al*255)}
+function sprite(id){var sp=SPR[id];if(sp)return sp;var im=pic(id);if(!im||!im.complete||!im.naturalWidth)return null;var N=320,cv1=document.createElement("canvas");cv1.width=cv1.height=N;var x=cv1.getContext("2d"),d;x.drawImage(im,0,0,N,N);try{d=x.getImageData(0,0,N,N)}catch(e){return null}var p=d.data,M=N*N,bg=new Uint8Array(M),fq=new Int32Array(M),qh=0,qt=0;
+  function mxAt(k){var j=k*4,r=p[j],g=p[j+1],b=p[j+2];return r>g?(r>b?r:b):(g>b?g:b)}function push(k){if(!bg[k]&&mxAt(k)<90){bg[k]=1;fq[qt++]=k}}
+  for(var t=0;t<N;t++){push(t);push((N-1)*N+t);push(t*N);push(t*N+N-1)}
+  while(qh<qt){var k=fq[qh++],kx=k%N,ky=(k/N)|0;if(kx>0)push(k-1);if(kx<N-1)push(k+1);if(ky>0)push(k-N);if(ky<N-1)push(k+N)}
+  for(var i=0;i<p.length;i+=4){var r=p[i],g=p[i+1],b=p[i+2],mx=r>g?(r>b?r:b):(g>b?g:b),al=1;if(bg[i>>2]){al=(mx-8)/130;al=al<=0?0:al>=1?1:Math.pow(al,.7);if(al>0){var q=1/Math.max(al,.05);p[i]=Math.min(255,r*q);p[i+1]=Math.min(255,g*q);p[i+2]=Math.min(255,b*q)}}p[i+3]=Math.round(al*255)}
   x.putImageData(d,0,0);var sh=document.createElement("canvas");sh.width=sh.height=N;var y=sh.getContext("2d");try{y.filter="blur(10px)"}catch(e){}y.drawImage(cv1,0,0);try{y.filter="none"}catch(e){}y.globalCompositeOperation="source-in";y.fillStyle="#020508";y.fillRect(0,0,N,N);
   return SPR[id]={c:cv1,sh:sh}}
 function softEmblem(id,x,y,sz,a,shadow,rot){if(id==="jarvis"||id==="ultron")return emblem(id,x,y,sz,a);var sp=sprite(id);if(!sp||!(a>0)||!(sz>0))return;a=Math.min(1,a);c2.save();c2.translate(x,y);if(rot)c2.rotate(rot);
@@ -1374,13 +1377,10 @@ function emb(id){if(core(id))return FILM[id]?FILM[id].t:null;if(ETX[id])return E
    a corona burns around it in its colour, and it turns slowly in 3D ---------- */
 var BILL_VS="uniform float uRot,uK,uFlip;varying vec2 vUv;void main(){vUv=uv;vec3 p=position;float c=cos(uRot),s=sin(uRot);p.xy=mat2(c,s,-s,c)*p.xy;vec4 mv=modelViewMatrix*vec4(0.,0.,0.,1.);vec2 sc=vec2(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz));mv.xy+=vec2(p.x,p.y*uFlip)*sc*uK;gl_Position=projectionMatrix*mv;}";
 var LIVE_FS="uniform sampler2D uTex,uDep;uniform vec3 uC;uniform float uT,uA,uSd,uWork,uAmp,uHot,uE;varying vec2 vUv;\n"+
- "void main(){vec2 uv=(vUv-.5)*1.14+.5;vec4 dp=texture2D(uDep,clamp(uv,0.,1.));float th=sin(uT*.42+uSd),ph=cos(uT*.31+uSd*1.7)*.6;vec2 uv2=uv-vec2(th,ph)*dp.r*.045;\n"+
- "vec4 e=texture2D(uTex,clamp(uv2,0.,1.));if(uv2.x<0.||uv2.x>1.||uv2.y<0.||uv2.y>1.)e=vec4(0.);float lum=dot(e.rgb,vec3(.3,.59,.11));\n"+
- "float n=fbm(vec3(uv*5.,uT*.35+uSd)),n2=fbm(vec3(uv*8.+vec2(0.,-uT*.55),uSd*3.+uT*.1));\n"+
- "vec3 col=e.rgb*(.92+.5*(n-.5)*smoothstep(.2,.9,lum)*2.);col+=uC*smoothstep(.45,1.,lum)*pow(max(0.,sin((uv.x*.7+uv.y)*13.-uT*2.4+n*5.)),5.)*.7*uE;\n"+
- "float sw=exp(-sq((uv.x+uv.y*.55)-(fract(uT*.08+uSd*.37)*3.2-.9))*26.)*.55;col+=vec3(1.)*sw*e.a*smoothstep(.08,.45,lum);\n"+
- "float halo=texture2D(uDep,clamp(uv+(vec2(n,n2)-.5)*.08,0.,1.)).g;float cor=halo*(1.-e.a)*(.25+1.2*n2)*(.55+.55*uWork+.8*uAmp+.55*uHot);\n"+
- "vec3 cc=uC*cor*1.35+vec3(1.)*cor*cor*.35;float a=max(e.a,clamp(cor*.9,0.,1.));gl_FragColor=vec4(mix(cc,col,e.a),a*uA);}";
+ "void main(){vec2 uv=(vUv-.5)*1.14+.5;vec4 e=texture2D(uTex,clamp(uv,0.,1.));if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)e=vec4(0.);float lum=dot(e.rgb,vec3(.3,.59,.11));\n"+
+ "float sw=exp(-sq((uv.x+uv.y*.55)-(fract(uT*.06+uSd*.37)*3.2-.9))*30.)*.14;vec3 col=e.rgb*(1.+sw*smoothstep(.1,.5,lum)+.1*uAmp);\n"+
+ "float n=fbm(vec3(uv*5.,uT*.3+uSd));float halo=texture2D(uDep,clamp(uv,0.,1.)).g;float cor=halo*(1.-e.a)*(.35+.6*n)*(.22+.35*uWork+.6*uAmp+.4*uHot);\n"+
+ "vec3 cc=uC*cor;float a=max(e.a,clamp(cor*.8,0.,1.));gl_FragColor=vec4(mix(cc,col,e.a),a*uA);}";
 var BUB_FS="uniform vec3 uC;uniform float uF,uT;varying vec2 vUv;void main(){vec2 p=vUv*2.-1.;float r=length(p);if(r>1.)discard;\n"+
  "float rim=smoothstep(.76,.97,r)*smoothstep(1.,.97,r);float fres=pow(r,4.)*.32;vec2 hl=p-vec2(-.36,.42);float spec=exp(-dot(hl,hl)*22.)*.26;\n"+
  "float swirl=sq(sin(atan(p.y,p.x)*3.+uT*.6+r*6.))*smoothstep(.95,.55,r)*smoothstep(.2,.6,r)*.05;float inner=exp(-r*r*4.)*.16;\n"+
@@ -1416,18 +1416,20 @@ function buildNet(){var g=new T.Group(),E=ENV.net={g:g,f:0};scene.add(g);
   E.dust=[];for(var j=0;j<260;j++)E.dust.push({p:V((Math.random()-.5)*30,(Math.random()-.5)*18,(Math.random()-.5)*14),v:.03+Math.random()*.1,s:.8+Math.random()*1.4,a:.06+Math.random()*.2,ph:Math.random()*TAU});
   E.dp=Pts(260,false,2);g.add(E.dp.o);E.th=Rib(netEdges().length+4,2.3,20,9,.45);g.add(E.th.mesh);E.pu=Pts(140,true,40);g.add(E.pu.o);E.bolt=Rib(16,2.6,25,8,.45);g.add(E.bolt.mesh);E.bp=[];E.bt=0;E.ambT=0;E.ten=Rib(140,1.3,26,10,.5);g.add(E.ten.mesh);E.tp=[];E.tt=0}
 var PALE=[.66,.86,1],REDT=[1,.4,.33],BLUET=[.45,.78,1];
+function nrad(S){return S.core?S.s*CROP[S.id][4]*(S.id==="jarvis"?.29:.25):S.s*.4}
+function edgePts(A,B){var a=A.g.position,b=B.g.position,d=b.clone().sub(a),L=d.length();if(L<1e-4)return[a.clone(),b.clone()];d.multiplyScalar(1/L);return[a.clone().addScaledVector(d,Math.min(nrad(A),L*.45)),b.clone().addScaledVector(d,-Math.min(nrad(B),L*.45))]}
 function edgeCol(id,other){if(id==="ultron")return REDT;if(id==="jarvis")return BLUET;var c=mix3(PALE,ca(SC[id]),.4);if(other==="ultron")c=mix3(c,REDT,.45);else if(other==="jarvis")c=mix3(c,BLUET,.4);return c}
 function updNet(now,dt){var E=ENV.net,t=now/1000,f=E.f;E.g.visible=f>.004;if(!E.g.visible)return;
   E.bg.material.uniforms.uT.value=t;E.bg.material.uniforms.uF.value=f;E.stars.m.uniforms.uF.value=f;E.dp.m.uniforms.uF.value=f;E.th.m.uniforms.uF.value=f;E.pu.m.uniforms.uF.value=f;E.bolt.m.uniforms.uF.value=f;E.ten.m.uniforms.uF.value=f;
   E.dust.forEach(function(d){d.p.x+=d.v*dt;if(d.p.x>15)d.p.x=-15;E.dp.add(d.p,d.s,[.66,.86,1],d.a*(.55+.45*Math.sin(t*1.3+d.ph)))});E.dp.end();
   var ED=netEdges(),nowD=Date.now();
   ED.forEach(function(e){if(e[2]==="link")return;var a=SEAT[e[0]],b=SEAT[e[1]],na=NODE[e[0]],nb=NODE[e[1]],hot=na.work||nb.work,hl=R.hl===e[0]||R.hl===e[1]||R.named[e[0]]>nowD||R.named[e[1]]>nowD;
-    var h=(e[2]==="core"?.62:.46)+(hot?.8:0)+(hl?.45:0);E.th.add(a.g.position,b.g.position,edgeCol(e[0],e[1]),edgeCol(e[1],e[0]),h)});E.th.end();
+    var h=(e[2]==="core"?.62:.46)+(hot?.8:0)+(hl?.45:0),ep=edgePts(a,b);E.th.add(ep[0],ep[1],edgeCol(e[0],e[1]),edgeCol(e[1],e[0]),h)});E.th.end();
   if(R.mode==="net"&&(now-E.ambT>90||now<E.ambT)&&R.pulses.length<64){E.ambT=now;var e=ED[Math.floor(Math.random()*ED.length)],fw=Math.random()<.5;R.pulses.push({a:fw?e[0]:e[1],b:fw?e[1]:e[0],t0:now,dur:1600+Math.random()*1500,w:.3+Math.random()*.3})}
   if(R.mode==="net")ORDER.forEach(function(id){var n=NODE[id];if(n.work&&now-(R.lastPulse[id]||0)>420){R.lastPulse[id]=now;var toJ=false;
     ED.forEach(function(e2){var o=e2[0]===id?e2[1]:e2[1]===id?e2[0]:null;if(!o)return;if(o==="jarvis")toJ=true;if(core(o)||Math.random()<.5)R.pulses.push({a:id,b:o,t0:now,dur:1000,w:o==="jarvis"?1:.65})});
     if(!toJ)R.pulses.push({a:"ultron",b:"jarvis",t0:now+500,dur:700,w:.8})}});
-  R.pulses=R.pulses.filter(function(p){var k=(now-p.t0)/p.dur;if(k>1)return false;if(k<0)return true;var a=SEAT[p.a].g.position,b=SEAT[p.b].g.position,q=a.clone().lerp(b,k),fa=Math.sqrt(Math.sin(k*Math.PI));
+  R.pulses=R.pulses.filter(function(p){var k=(now-p.t0)/p.dur;if(k>1)return false;if(k<0)return true;var ep=edgePts(SEAT[p.a],SEAT[p.b]),q=ep[0].clone().lerp(ep[1],k),fa=Math.sqrt(Math.sin(k*Math.PI));
     E.pu.add(q,6+p.w*9,mix3(edgeCol(p.a,p.b),[1,1,1],.5),fa);return true});E.pu.end();
   var J=SEAT.jarvis,U=SEAT.ultron;if(now-E.bt>90||now<E.bt){E.bt=now;E.bp=[];for(var i=0;i<=14;i++){var fq=i/14;E.bp.push([fq,(Math.random()-.5)*.3*Math.sin(fq*Math.PI),(Math.random()-.5)*.22*Math.sin(fq*Math.PI)])}}
   var jp=J.g.position,up=U.g.position,dir=up.clone().sub(jp).normalize(),ja=jp.clone().addScaledVector(dir,J.s*.47),ub=up.clone().addScaledVector(dir,-U.s*.36),seg=ub.clone().sub(ja),nrm=V(0,1,0),bin=V(0,0,1);
@@ -1483,8 +1485,8 @@ var PANEL_FS="uniform sampler2D uTex;uniform vec3 uC;uniform float uT,uLit,uDim,
  "void main(){vec2 P=vUv*vec2(1.2,4.5);float dx=min(P.x,1.2-P.x),dy=min(P.y,4.5-P.y),d=min(dx,dy);vec3 cy=mix(vec3(.45,.82,1.),vec3(1.,.74,.32),uLit);\n"+
  "vec3 col=mix(vec3(.075,.15,.2),vec3(.26,.16,.03),uLit)*(.6+.55*vUv.y);float a=.5+.16*vUv.y+.3*uLit;\n"+
  "float edge=exp(-dx*55.)*.9+exp(-d*8.)*.09;col+=cy*edge;a=max(a,edge*.9);col+=cy*exp(-sq((P.y-4.44)*28.))*1.25;col+=cy*exp(-(4.5-P.y)*1.4)*.08;col+=cy*exp(-sq((P.y-.06)*60.))*.5;\n"+
- "col+=vec3(.7,.85,1.)*exp(-sq((P.x-P.y*.18-.25)*5.))*.05;vec4 t=texture2D(uTex,vUv);col=col*(1.-t.a*.3)+t.rgb*t.a*1.25;a=max(a,t.a*.95);\n"+
- "float g1=pow(abs(sin(P.y*3.3+uT*.6)),24.)*smoothstep(.25,.0,abs(P.x-.6)-.22);col+=vec3(1.,.72,.3)*uLit*(.3+.4*g1+.18*exp(-sq((fract(P.y*.35-uT*.25)-.5)*7.)));\n"+
+ "col+=vec3(.7,.85,1.)*exp(-sq((P.x-P.y*.18-.25)*5.))*.05;float lens=smoothstep(.52,.22,length(P-vec2(.6,2.34)));col*=1.-.62*uLit*lens;vec4 t=texture2D(uTex,vUv);col=col*(1.-t.a*.3)+t.rgb*t.a*1.25;a=max(a,t.a*.95);\n"+
+ "float g1=pow(abs(sin(P.y*3.3+uT*.6)),24.)*smoothstep(.25,.0,abs(P.x-.6)-.22);col+=vec3(1.,.72,.3)*uLit*(1.-.8*lens)*(.3+.4*g1+.18*exp(-sq((fract(P.y*.35-uT*.25)-.5)*7.)));\n"+
  "float band=exp(-sq((fract(vUv.y*.6-uT*.22)-.5)*14.));col+=uC*uWork*band*.12*(1.-uLit);\n"+
  "col*=(.93+.07*sin(P.y*220.+uT*2.))*(1.-.66*uDim);a*=1.-.32*uDim;gl_FragColor=vec4(col,a*uF);}";
 var RAY_FS="uniform float uF,uT,uI;varying vec2 vUv;void main(){float x=vUv.x-.5,y=vUv.y;float fan=exp(-sq(x/(.05+.42*y))*2.6);float st=.55+.45*sin(x*70.+uT*.5)*sin(x*23.-uT*.3);float a=fan*st*smoothstep(0.,.25,y)*smoothstep(1.,.55,y)*uI;gl_FragColor=vec4(vec3(1.,.72,.34)*a*.5*uF,1.);}";
@@ -1550,11 +1552,11 @@ function drawPanel(P,now){var id=P.id,info=seatInfo(id),wk=info.work,lit=P.lit>.
   for(var b=0;b<6;b++){var yy=330+b*160;x.beginPath();x.moveTo(64,yy);x.lineTo(110,yy+40);x.lineTo(110,yy+90);x.stroke();x.beginPath();x.arc(110,yy+94,4,0,TAU);x.stroke();x.beginPath();x.moveTo(336,yy+60);x.lineTo(290,yy+100);x.stroke()}
   x.textAlign="left";x.fillStyle=rgba(col,1);x.font="600 32px "+FD;ls(x,"3px");x.fillText(info.name.toUpperCase(),44,92);ls(x,"0px");x.fillStyle=rgba(cy,.62);x.font="500 15px "+FM;ls(x,"4px");x.fillText(info.dept.toUpperCase(),46,120);ls(x,"0px");
   x.font="500 14px "+FM;x.fillStyle=rgba(cy,.72);var r0=info.runs[0];[["SPEND",usd(info.spend)],["RUNS",String(info.runs.length)],["LAST",r0?ago(r0.t).toUpperCase():"NONE"],["NEXT",info.next?mins(Math.max(0,info.next.t-Date.now())).toUpperCase():"--"]].forEach(function(q,i){x.textAlign="left";x.fillText(q[0],46,170+i*24);x.textAlign="right";x.fillText(q[1],354,170+i*24)});
-  x.lineWidth=5;x.strokeStyle=rgba(cy,.62);for(var sq2=0;sq2<2;sq2++){x.beginPath();for(var v=0;v<=4;v++){var av=sq2*Math.PI/4+v*Math.PI/2+Math.PI/4;x[v?"lineTo":"moveTo"](200+Math.cos(av)*168,gy+Math.sin(av)*168)}x.stroke()}
-  x.beginPath();x.arc(200,gy,176,0,TAU);x.strokeStyle=rgba(cy,.3);x.lineWidth=4;x.stroke();x.beginPath();x.moveTo(200,gy-196);x.lineTo(200,gy-150);x.moveTo(200,gy+150);x.lineTo(200,gy+196);x.strokeStyle=rgba(cy,.45);x.stroke();
-  x.lineWidth=8;x.strokeStyle=rgba(cy,1);hexPath(x,200,gy,124,Math.PI/6);x.stroke();x.lineWidth=4;x.strokeStyle=rgba(cy,.6);hexPath(x,200,gy,100,0);x.stroke();hexPath(x,200,gy,146,Math.PI/6);x.strokeStyle=rgba(cy,.4);x.stroke();
-  for(var k=0;k<6;k++){var a=Math.PI/6+k*Math.PI/3;x.beginPath();x.moveTo(200+Math.cos(a)*124,gy+Math.sin(a)*124);x.lineTo(200+Math.cos(a)*170,gy+Math.sin(a)*170);x.strokeStyle=rgba(cy,.5);x.lineWidth=4;x.stroke();x.beginPath();x.arc(200+Math.cos(a)*124,gy+Math.sin(a)*124,9,0,TAU);x.fillStyle=rgba(cy,.9);x.fill()}
-  x.beginPath();x.arc(200,gy,74,0,TAU);x.strokeStyle=rgba(col,.7);x.lineWidth=4;x.stroke();
+  x.lineWidth=5;x.strokeStyle=rgba(cy,.62);for(var sq2=0;sq2<2;sq2++){x.beginPath();for(var v=0;v<=4;v++){var av=sq2*Math.PI/4+v*Math.PI/2+Math.PI/4;x[v?"lineTo":"moveTo"](200+Math.cos(av)*188,gy+Math.sin(av)*188)}x.stroke()}
+  x.beginPath();x.arc(200,gy,194,0,TAU);x.strokeStyle=rgba(cy,.3);x.lineWidth=4;x.stroke();x.beginPath();x.moveTo(200,gy-236);x.lineTo(200,gy-196);x.moveTo(200,gy+196);x.lineTo(200,gy+236);x.strokeStyle=rgba(cy,.45);x.stroke();
+  x.lineWidth=8;x.strokeStyle=rgba(cy,1);hexPath(x,200,gy,160,Math.PI/6);x.stroke();x.lineWidth=4;x.strokeStyle=rgba(cy,.6);hexPath(x,200,gy,176,0);x.stroke();
+  for(var k=0;k<6;k++){var a=Math.PI/6+k*Math.PI/3;x.beginPath();x.moveTo(200+Math.cos(a)*160,gy+Math.sin(a)*160);x.lineTo(200+Math.cos(a)*192,gy+Math.sin(a)*192);x.strokeStyle=rgba(cy,.5);x.lineWidth=4;x.stroke();x.beginPath();x.arc(200+Math.cos(a)*160,gy+Math.sin(a)*160,9,0,TAU);x.fillStyle=rgba(cy,.9);x.fill()}
+
   var st0=info.urgent?"NEEDS YOU":wk?"WORKING":"RESTING",sc=info.urgent?[255,90,70]:wk?(lit?[255,206,120]:col):[150,180,195],y=1040;x.font="600 20px "+FD;ls(x,"4px");x.textAlign="center";var tw=x.measureText(st0).width+46;
   rr(x,200-tw/2,y-28,tw,40,8);x.fillStyle=rgba(sc,.16);x.fill();x.strokeStyle=rgba(sc,.85);x.lineWidth=1.6;x.stroke();x.fillStyle=rgba(sc,1);x.fillText(st0,203,y);ls(x,"0px");x.textAlign="left";y+=48;
   if(wk){x.fillStyle="#f2f9ff";x.font="600 24px "+FB;x.fillText(info.emp,46,y);x.fillStyle=rgba(cy,.95);x.font="500 20px "+FB;wrapT(x,info.step||"Starting",310,4).forEach(function(l,i){x.fillText(l,46,y+32+i*26)});y+=32+4*26+6;
@@ -1640,7 +1642,7 @@ function updVisor(now,dt){var on=R.mode==="war"&&!!R.focus&&!room.hidden&&A.on,i
   VI.sm.uniforms.uAmp.value=damp(VI.sm.uniforms.uAmp.value,sp,10,dt);VI.sm.uniforms.uHear.value=li;VI.sm.uniforms.uThink.value=damp(VI.sm.uniforms.uThink.value,st.mode==="think"?1:0,5,dt);
   drawVisorText(now);var others=visorOthers(id);
   VI.rim.forEach(function(o,i){var sid=others[i];o.id=sid;if(!sid||!o.pos){o.s.visible=o.gl.visible=false;return}var tx2=emb(sid);if(tx2&&o.s.material.map!==tx2){o.s.material.map=tx2;o.s.material.needsUpdate=true;o.s.material.blending=core(sid)?T.AdditiveBlending:T.NormalBlending}
-    var hot=R.named[sid]>Date.now()||R.hl===sid,sz=VI.uH*.1*(core(sid)?CROP[sid][4]*.85:1);o.s.visible=o.gl.visible=true;o.s.position.copy(o.pos);o.gl.position.copy(o.pos);o.s.scale.set(sz,sz,1);o.gl.scale.set(sz*2,sz*2,1);
+    var hot=R.named[sid]>Date.now()||R.hl===sid,sz=VI.uH*.125*(core(sid)?CROP[sid][4]*.85:1);o.s.visible=o.gl.visible=true;o.s.position.copy(o.pos);o.gl.position.copy(o.pos);o.s.scale.set(sz,sz,1);o.gl.scale.set(sz*2,sz*2,1);
     var dl=clamp((k-.45-i*.025)/.35,0,1);o.s.material.opacity=dl;o.gl.material.opacity=dl*(hot?.55:.16);o.gl.material.color.copy(cl(SC[sid]))})}
 /* ---------- the Holo Table, as in your picture: a lit platform in a hangar, a plasma core at the centre with beams
    to every seat, each seat a hexagon hologram on a stand; Jarvis and Ultron flank the head ---------- */
@@ -1699,11 +1701,11 @@ function updTable(now,dt){var E=ENV.table,t=now/1000,f=E.f;E.g.visible=f>.004;if
   E.rims.concat([E.halo]).forEach(function(m){m.material.opacity=f});E.under.material.opacity=f;E.cons.forEach(function(m){m.material.opacity=f});E.amb.intensity=.9*f;E.key.intensity=40*f;E.top.intensity=26*f;
   var dimC=typeof HO!=="undefined"&&HO&&HO.topic?.5:1;[E.core,E.col].forEach(function(m){var u=m.material.uniforms;u.uF.value=f*(m===E.core?dimC:1);u.uT.value=t;u.uOn.value=damp(u.uOn.value,on?1:.5,3,dt)});E.cglow.material.opacity=f*(.34+.08*Math.sin(t*2));E.core.rotation.y=t*.2;E.col.rotation.y=Math.atan2(cp.x,cp.z);
   E.motes.forEach(function(m){m.y+=m.v*dt*.25;if(m.y>1)m.y=0;var rad=lerp(.5,1.1,m.y)*m.r;E.mp.add(V(Math.cos(m.a+t*.12)*rad,TB.ny+m.y*7,Math.sin(m.a+t*.12)*rad),m.s,[.6,.88,1],(1-m.y)*.45*f)});E.mp.end();
-  E.beams.m.uniforms.uF.value=f;E.spk.m.uniforms.uF.value=f;var src=E.core.position;ORDER.forEach(function(id,i){var s=SEAT[id],n=NODE[id],hot=R.hl===id||R.named[id]>nowD||sp===id,h=.62+(hot?1.1:0)+(n.work?.4:0);var pp=s.g.position,dir=V(pp.x,0,pp.z).normalize(),st2=src.clone().addScaledVector(dir,1.0);
+  E.beams.m.uniforms.uF.value=f;E.spk.m.uniforms.uF.value=f;var src=E.core.position;ORDER.forEach(function(id,i){var s=SEAT[id],n=NODE[id],hot=R.hl===id||R.named[id]>nowD||sp===id,h=.62+(hot?1.1:0)+(n.work?.4:0);var pp0=s.g.position,dir=V(pp0.x,0,pp0.z).normalize(),st2=src.clone().addScaledVector(dir,1.0),pp=pp0.clone().addScaledVector(dir,-s.s*.62);
     E.beams.add(st2,pp,[.62,.9,1],mix3([.62,.9,1],ca(SC[id]),.45),h*.85,h*.7);
     for(var k=0;k<2;k++){var q=(t*(.3+n.seed%1*.2)+k*.5+i*.137)%1,sp2=st2.clone().lerp(pp,q);E.spk.add(sp2,5+3*Math.sin(q*Math.PI),k?[1,.82,.45]:[.75,.95,1],Math.sin(q*Math.PI)*(.55+(hot?.4:0)))}});E.beams.end();E.spk.end();
   /* each hexagon turns to face whoever speaks, or you when you talk to the table */
-  ORDER.forEach(function(id){var X=E.hex[id],s=SEAT[id],pp=s.g.position,sz=(core(id)?1.75:1.28),hot=R.hl===id||R.named[id]>nowD||sp===id,want=Math.atan2(cp.x-pp.x,cp.z-pp.z);
+  ORDER.forEach(function(id){var X=E.hex[id],s=SEAT[id],pp=s.g.position,sz=(core(id)?1.85:1.55),hot=R.hl===id||R.named[id]>nowD||sp===id,want=Math.atan2(cp.x-pp.x,cp.z-pp.z);
     var tg=sp&&sp!==id&&SEAT[sp]?SEAT[sp].g.position:talk&&R.heard&&nowD-R.heard<4000?cp:null;if(tg)want=Math.atan2(tg.x-pp.x,tg.z-pp.z);X.face=X.face+wrapA(want-X.face)*(1-Math.exp(-3*dt));
     X.m.position.copy(pp);X.m.rotation.set(0,X.face,0);X.m.scale.set(sz,sz*1.0,1);var u=X.m.material.uniforms;u.uT.value=t;u.uF.value=f;u.uHot.value=damp(u.uHot.value,hot?1:0,5,dt);u.uA.value=s.a;
     var ph=pp.y-sz*.5-TB.top;X.post.scale.set(1,Math.max(.01,ph),1);X.post.position.set(pp.x,TB.top+ph/2,pp.z);X.pad.position.set(pp.x,TB.top+.012,pp.z);X.pad.material.opacity=f*(.22+.5*(hot?1:0))})}
@@ -1775,12 +1777,12 @@ function updFx(now,dt){(R.beams||[]).forEach(function(b){if(!b.g3){b.g3=1;comet(
 /* ---------- where each seat goes in each room ---------- */
 function urgentSpot(id,now){var u=urgentList(),i=u.indexOf(id);if(i<0)return null;return V(1.3+(i-(u.length-1)/2)*1.6,-3.85,2.2)}
 function seatTarget(id,now){var t=now/1000,m=R.mode,n=NODE[id],o={p:null,s:1,a:1};
-  if(m==="net"){o.p=netPos(id,t);o.s=core(id)?(NSIZE[id]||132)/96*1.18:.8;o.s*=1+.03*Math.sin(t*.8+n.seed);var u=urgentSpot(id,now);if(u){o.p=u;o.s=.8*1.35}if(n.work&&!core(id))o.s*=1.2}
+  if(m==="net"){o.p=netPos(id,t);o.s=core(id)?(NSIZE[id]||132)/96*1.18:1.08;o.s*=1+.03*Math.sin(t*.8+n.seed);var u=urgentSpot(id,now);if(u){o.p=u;o.s=1.08*1.3}if(n.work&&!core(id))o.s*=1.2}
   else if(m==="war"){if(R.focus===id&&VI.uH&&VI.open>.02){o.p=cam.localToWorld(V(0,VI.uH*.05,-VI.Dv+.3));o.s=VI.uH*(core(id)?.33:.42);o.a=1;o.cam=1}
     else if(id==="jarvis"){var w=WARPOS.jarvis;o.p=V(w[0],w[1]+.06*Math.sin(t*.9+n.seed),w[2]);o.s=1.6;o.a=R.focus&&R.focus!=="jarvis"?.45:1}
     else if(id==="ultron"){var pk=ENV.war.puck?ENV.war.puck.position:V(1,.14,-12.6);o.p=V(pk.x,pk.y+.35,pk.z);o.s=1.4;o.a=0;o.tap=1}
-    else{var P=PAN[id];P.g.updateMatrixWorld();o.p=P.g.localToWorld(V(0,WR.pb+WR.ph*WR.gl,.24));o.s=.74;o.a=(R.focus||SCR.id&&SCR.id!==id)?.4:1}}
-  else{o.p=tablePos(id);o.p.y+=.06*Math.sin(t*1.1+n.seed);o.s=core(id)?1.18:.8;var hot=R.hl===id||R.named[id]>Date.now()||(R.speak&&R.speak.who===id);if(hot){o.p.y+=.2;o.s*=1.06}}
+    else{var P=PAN[id];P.g.updateMatrixWorld();o.p=P.g.localToWorld(V(0,WR.pb+WR.ph*WR.gl,.24));o.s=.98;o.a=(R.focus||SCR.id&&SCR.id!==id)?.4:1}}
+  else{o.p=tablePos(id);o.p.y+=.06*Math.sin(t*1.1+n.seed);o.s=core(id)?1.22:1.04;var hot=R.hl===id||R.named[id]>Date.now()||(R.speak&&R.speak.who===id);if(hot){o.p.y+=.2;o.s*=1.06}}
   return o}
 function layout(now,dt){var m=R.mode,chg=m!==LAST.mode,fch=m==="war"&&R.focus!==LAST.focus;
   ORDER.forEach(function(id){var s=SEAT[id],o=seatTarget(id,now);
@@ -1803,9 +1805,9 @@ function paintSeats(now,dt){var t=now/1000,m=R.mode,list=ORDER.map(function(id){
     else{var u=s.mat.uniforms,et=emb(id),dt2=depTex(id);if(et&&u.uTex.value!==et){u.uTex.value=et;s.rmat.uniforms.uTex.value=et}if(dt2&&u.uDep.value!==dt2){u.uDep.value=dt2;s.rmat.uniforms.uDep.value=dt2}
       s.img.visible=!!(et&&dt2);s.img.scale.set(sz,sz,1);u.uT.value=t;u.uA.value=a;u.uWork.value=damp(u.uWork.value,n.work?1:0,3,dt);u.uAmp.value=damp(u.uAmp.value,am,10,dt);u.uHot.value=damp(u.uHot.value,hot||urg?1:0,5,dt);u.uE.value=.6+(n.work?.6:0)+am*.5;u.uRot.value=s.lean;
       var ru=s.rmat.uniforms;ru.uT.value=t;ru.uWork.value=u.uWork.value;ru.uAmp.value=u.uAmp.value;ru.uHot.value=u.uHot.value;ru.uE.value=u.uE.value;ru.uRot.value=-s.lean}
-    var br=.08+.04*Math.sin(t*.8+n.seed)+(n.work?.12:0)+am*.35+(hot?.16:0)+fl2*.45+(urg?.22*(.5+.5*Math.sin(t*6)):0);if(s.core)br*=.8;var gs=sz*(s.core?1.9:2.2)*(1+am*.25+fl2*.4);if(m==="net"&&!s.core){br+=.16;gs*=1.1}
+    var br=.08+.04*Math.sin(t*.8+n.seed)+(n.work?.12:0)+am*.35+(hot?.16:0)+fl2*.45+(urg?.22*(.5+.5*Math.sin(t*6)):0);if(s.core)br*=.8;var gs=sz*(s.core?1.9:2.2)*(1+am*.25+fl2*.4);if(!s.core){br*=.45}
     s.glow.scale.set(gs,gs,1);s.glow.material.opacity=br*a*(m==="war"&&!s.cam?.7:1);
-    var bf=ENV.net.f*(m==="net"&&!s.core?1:0);s.bub.visible=bf>.01&&a>.01;if(s.bub.visible){var bs=sz*1.32;s.bub.scale.set(bs,bs,1);s.bub.material.uniforms.uF.value=bf*a*(.85+.15*Math.sin(t*1.3+n.seed));s.bub.material.uniforms.uT.value=t}
+    var bf=0;s.bub.visible=bf>.01&&a>.01;if(s.bub.visible){var bs=sz*1.32;s.bub.scale.set(bs,bs,1);s.bub.material.uniforms.uF.value=bf*a*(.85+.15*Math.sin(t*1.3+n.seed));s.bub.material.uniforms.uT.value=t}
     s.sat.forEach(function(d,j){var on2=n.work?1:0;d.material.opacity=damp(d.material.opacity,on2*a,3,dt);if(d.material.opacity<.01){d.visible=false;return}d.visible=true;var an=t*(1.4+j*.5)+j*Math.PI+n.orb,rad=sz*(.82+j*.16);d.position.set(Math.cos(an)*rad,Math.sin(an*.7)*rad*.28,Math.sin(an)*rad);d.scale.set(sz*.15,sz*.15,1)});
     /* reflections on the War Room floor */
     var rf=ENV.war.f*(m==="war"&&!s.cam?1:0)*(a>.02?1:0);s.refl.visible=rf>.01;if(s.refl.visible){s.refl.position.set(s.g.position.x,-s.g.position.y,s.g.position.z);if(s.core){var k2=CROP[id][4];s.refl.scale.set(sz*k2,-sz*k2,1);s.refl.material.opacity=.3*a*rf;s.refl.material.rotation=-s.lean}else{s.refl.scale.set(sz,sz,1);s.rmat.uniforms.uA.value=.3*a*rf}}})}
@@ -1904,7 +1906,7 @@ function frame3(now,dt){if(!A.ok)return false;try{
   if(R.mode!=="war"&&SCR.id){SCR.id=null;if(sbar)sbar.hidden=true}
   fade(now,dt);camUpdate(now,dt);updScreen(now);updVisor(now,dt);layout(now,dt);updNet(now,dt);updWar(now,dt);updTable(now,dt);updHolo(now,dt);paintSeats(now,dt);updFx(now,dt);hudUpdate(now);
   if(window.__FILM&&now-(Q.rt||-1e9)<25&&now>=(Q.rt||0)){project();return true}Q.rt=now;
-  project();quality(now);bloom.enabled=Q.bloom;var vo=VI.open>.5;bloom.strength=vo?.45:R.mode==="net"?.62:R.mode==="war"?.6:.62;bloom.threshold=vo?.62:R.mode==="net"?.6:.58;bloom.radius=.5;comp.render(dt);return true}
+  project();quality(now);bloom.enabled=Q.bloom;var vo=VI.open>.5;bloom.strength=vo?.45:R.mode==="net"?.62:R.mode==="war"?.6:.62;bloom.threshold=vo?.66:R.mode==="net"?.72:R.mode==="war"?.72:.68;bloom.radius=.5;comp.render(dt);return true}
   catch(e){console.warn("3D rooms stopped",e);fail();return false}}
 function project(){var right=V(1,0,0).applyQuaternion(cam.quaternion);ORDER.forEach(function(id){var s=SEAT[id],n=NODE[id],v=s.g.position.clone().project(cam),r=s.g.position.clone().addScaledVector(right,s.s*.5).project(cam);
   n.x=(v.x*.5+.5)*W;n.y=(-v.y*.5+.5)*H;n.s=Math.abs((r.x-v.x)*.5*W)*2;n.a=v.z<1?(s.tap?1:s.a):0;n.k=-v.z})}
