@@ -1120,8 +1120,8 @@ function drawNode(id,now){var n=NODE[id],c=SC[id],t=now/1000,s=n.s,a=n.a,sp=amp(
 function drawLabels(now){if(R.mode==="war")return;var rects=[],big=function(id){return id==="jarvis"||id==="ultron"},hot=function(id){return NODE[id].work||R.hl===id||R.named[id]>Date.now()||(R.mode==="net"&&R.urgent[id]>Date.now())};
   c2.save();c2.textAlign="center";try{c2.letterSpacing=R.mode==="net"?"1px":"1.5px"}catch(e){}
   var net=R.mode==="net",F=net?netFit(now):null;ORDER.slice().sort(function(a,b){return(hot(b)*4+big(b)*2+NODE[b].a)-(hot(a)*4+big(a)*2+NODE[a].a)}).forEach(function(id){var n=NODE[id],f=hot(id)||big(id),fs=net?10:Math.round(Math.max(G3.ok?10:10,Math.min(G3.ok?12:13,n.s*(G3.ok?.15:.12)))),txt=seatLabel(id).toUpperCase()+(net?" // "+DEPT[id].toUpperCase():"");
-    c2.font=net?"500 11px 'Instrument Sans',sans-serif":"600 "+fs+"px Oxanium,sans-serif";var la=net&&NP.label[id]&&!big(id)&&!(R.urgent[id]>Date.now()),lx=n.x,w=c2.measureText(txt).width,y=n.y+n.s*(big(id)?.56:.66)+12,al="center";
-    if(la&&G3.ok){var mid3=g3Mid()[0],rr3=n.s*.7+6,dxm=n.x-mid3;if(Math.abs(dxm)<R.W*.045&&n.y>g3Mid()[1]){y=n.y+rr3+12}else{al=dxm>=-R.W*.045?"left":"right";lx=n.x+(al==="left"?rr3:-rr3);y=n.y+4}}
+    c2.font=net?(G3.ok?"500 10.5px 'Instrument Sans',sans-serif":"500 11px 'Instrument Sans',sans-serif"):"600 "+fs+"px Oxanium,sans-serif";var la=net&&NP.label[id]&&!big(id)&&(G3.ok||!(R.urgent[id]>Date.now())),lx=n.x,w=c2.measureText(txt).width,y=n.y+n.s*(big(id)?.56:.66)+12,al="center";
+    if(la&&G3.ok){var mid3=g3Mid()[0],rr3=n.s*.55+4,dxm=n.x-mid3;if(Math.abs(dxm)<R.W*.045&&n.y>g3Mid()[1]){y=n.y+rr3+12}else{al=dxm>=-R.W*.045?"left":"right";lx=n.x+(al==="left"?rr3:-rr3);y=n.y+4}}
     else if(net&&G3.ok&&big(id)){al=id==="jarvis"?"right":"left";lx=n.x+(id==="jarvis"?n.s*.12:-n.s*.12);y=n.y+n.s*.5+10}
     else if(G3.ok&&R.mode==="table"&&n.y<g3Mid()[1]-n.s*.3){y=n.y-n.s*.72-(NODE[id].work||R.urgent[id]>Date.now()?16:4)}
     else if(la){var ldx=NP.label[id][0]-NP.pos[id][0],ldy=NP.label[id][1]-NP.pos[id][1],rr=n.s*.56+8;if(Math.abs(ldx)>Math.abs(ldy)*1.2){al=ldx<0?"right":"left";lx=n.x+(ldx<0?-rr:rr);y=n.y+4}else y=ldy<0?n.y-rr-2:n.y+rr+12}
@@ -1775,7 +1775,7 @@ function updFx(now,dt){(R.beams||[]).forEach(function(b){if(!b.g3){b.g3=1;comet(
   FX.rip.forEach(function(o){var k=(now-o.t0)/1200;if(k<0||k>1||!o.id||!SEAT[o.id]){o.s.visible=false;return}var S1=SEAT[o.id],sz=S1.s*(1.1+k*1.7);o.s.visible=true;o.s.position.copy(S1.g.position);o.s.scale.set(sz,sz,1);o.s.material.opacity=(1-k)*.55*S1.a;o.s.material.color.copy(cl(SC[o.id]))});
   FX.rib.end();FX.pts.end()}
 /* ---------- where each seat goes in each room ---------- */
-function urgentSpot(id,now){var u=urgentList(),i=u.indexOf(id);if(i<0)return null;return V(1.3+(i-(u.length-1)/2)*1.6,-3.85,2.2)}
+function urgentSpot(id,now){var u=urgentList(),i=u.indexOf(id);if(i<0)return null;return V(1.3+(i-(u.length-1)/2)*1.6,-3.55,2.0)}
 function seatTarget(id,now){var t=now/1000,m=R.mode,n=NODE[id],o={p:null,s:1,a:1};
   if(m==="net"){o.p=netPos(id,t);o.s=core(id)?(NSIZE[id]||132)/96*1.18:1.08;o.s*=1+.03*Math.sin(t*.8+n.seed);var u=urgentSpot(id,now);if(u){o.p=u;o.s=1.08*1.3}if(n.work&&!core(id))o.s*=1.2}
   else if(m==="war"){if(R.focus===id&&VI.uH&&VI.open>.02){o.p=cam.localToWorld(V(0,VI.uH*.05,-VI.Dv+.3));o.s=VI.uH*(core(id)?.33:.42);o.a=1;o.cam=1}
@@ -1814,7 +1814,7 @@ function paintSeats(now,dt){var t=now/1000,m=R.mode,list=ORDER.map(function(id){
 /* ---------- camera: each room's angle and lens from your picture; it drifts, turns to the speaker, and follows your fingers ---------- */
 function hudBox(){var b=A.box||{};return{l:b.l||0,r:b.r||0}}
 function rig(now){var t=now/1000,m=R.mode,o={},sp=R.speak&&R.speak.who,asp=W/H;
-  if(m==="net"){o.fov=40;var th=Math.tan(o.fov*Math.PI/360),hb=hudBox(),ea=Math.max(.5,(W-hb.l-hb.r)/H);o.tg=V(0,0,0);o.dist=Math.max(6.0/th,7.9/(th*ea));o.yaw=.05*Math.sin(t*.045);o.pitch=.03*Math.sin(t*.037);o.pr=[-.55,.55];o.yr=1.2;o.zr=[.5,1.6]}
+  if(m==="net"){o.fov=40;var th=Math.tan(o.fov*Math.PI/360),hb=hudBox(),ea=Math.max(.5,(W-hb.l-hb.r)/H);o.tg=V(0,0,0);o.dist=Math.max(6.2/th,8.7/(th*ea));o.yaw=.05*Math.sin(t*.045);o.pitch=.03*Math.sin(t*.037);o.pr=[-.55,.55];o.yr=1.2;o.zr=[.5,1.6]}
   else if(m==="war"){o.fov=clamp(2*Math.atan(Math.tan(37.5*Math.PI/180)/asp)*180/Math.PI,36,72);o.tg=V(0,WR.cy,WR.cz);o.dist=-WR.cz;o.yaw=.035*Math.sin(t*.05);o.pitch=.005;o.pr=[-.12,.32];o.yr=.8;o.zr=[.45,1.25];
     if(sp&&!R.focus&&PAN[sp])o.yaw+=clamp(-PAN[sp].th*.4,-.32,.32);if(R.focus||SCR.id){o.yaw=0;o.yr=0}}
   else{o.fov=clamp(2*Math.atan(Math.tan(26.5*Math.PI/180)/asp)*180/Math.PI,26,62);o.tg=V(0,1.22,0);o.dist=19.5;o.yaw=.07*Math.sin(t*.04);o.pitch=31.8*Math.PI/180;o.pr=[.18,1.25];o.yr=Math.PI;o.zr=[.42,1.35];
