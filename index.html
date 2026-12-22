@@ -948,6 +948,8 @@ function contextFor(j){var od=ordersFor(j.seat),w=[od.length?"Habib gave your se
       if(!pb||!/^boxes\/[a-z0-9_\/-]+\.md$/.test(boxPath(pb)))return "The box index could not be read. Say so in the summary and stop.";j._box=boxPath(pb);
       return ghText(j._box).then(function(t){return "The box to work on: "+j._box+(pb.todo?" ("+clean(pb.todo,120)+")":"")+"\n\nBox rules:\n"+(r[1]||"").slice(0,3000)+"\n\nIts text now:\n"+(t||"(empty, write it from scratch)").slice(0,8000)+(w?"\n\n"+w:"")})});
   return Promise.resolve(plus(""))}
+/* the same as pressing Run on a seat's card (used to film the rooms) */
+window.__runJob=function(seat,id){var j=jobs().filter(function(x){return x.seat===seat&&x.id===id})[0];return j?runJob(j,true):null};
 function runJob(j,manual){if(floor.busy)return Promise.resolve();floor.busy=true;floor.cur=j;floor.steps=[];floor.t=Date.now();var model=MOD[j.m]||MOD.s,kind=j.deep?"deep":"floor",spent=0,name=seatLabel(j.seat)+" · "+j.who;
   fl.last[jkey(j)]=Date.now();saveFloor();sceneWork(j);step("Starting"+(manual?" (you asked)":""));
   var sys=jobSystem(j),tl=jobTools(j),msgs=[],max=j.deep?10:6;
@@ -1126,7 +1128,9 @@ function drawLabels(now){if(R.mode==="war"){if(window.G3P&&G3P.on()&&!G3P.vo())G
     c2.font=net?(G3.ok?"500 10.5px 'Instrument Sans',sans-serif":"500 11px 'Instrument Sans',sans-serif"):"600 "+fs+"px Oxanium,sans-serif";var la=net&&NP.label[id]&&!big(id)&&(G3.ok||!(R.urgent[id]>Date.now())),lx=n.x,w=c2.measureText(txt).width,y=n.y+n.s*(big(id)?.56:.66)+12,al="center";
     if(la&&G3.ok){var mid3=g3Mid()[0],rr3=n.s*.37+8,dxm=n.x-mid3;if(Math.abs(dxm)<R.W*.045&&n.y>g3Mid()[1]){y=n.y+rr3+12}else{al=dxm>=-R.W*.045?"left":"right";lx=n.x+(al==="left"?rr3:-rr3);y=n.y+4}}
     else if(net&&G3.ok&&big(id)){al=id==="jarvis"?"right":"left";lx=n.x+(id==="jarvis"?n.s*.12:-n.s*.12);y=n.y+n.s*.5+10}
-    else if(G3.ok&&R.mode==="table"){al="center";lx=n.x;y=n.y-n.s*(big(id)?.62:.4);if(NODE[id].work&&floor.cur&&floor.cur.seat===id){txt+=" // "+String(floor.cur.who).toUpperCase();w=c2.measureText(txt).width}}
+    else if(G3.ok&&R.mode==="table"){al="center";lx=n.x;y=n.y-n.s*(big(id)?.62:.4);if(NODE[id].work&&floor.cur&&floor.cur.seat===id){txt+=" // "+String(floor.cur.who).toUpperCase();w=c2.measureText(txt).width;
+      /* a working seat's name grows with its job: slide it sideways just enough to stay clear of the emblem next door */
+      var sl=0;ORDER.forEach(function(o){if(o===id)return;var m=NODE[o];if(!m||m.a<.3)return;var rad=m.s*(big(o)?.34:.42)+5;if(Math.abs(m.y-(y-fs*.4))>rad+fs*.6)return;var L=lx+sl-w/2,Rr=lx+sl+w/2;if(m.x>lx&&Rr>m.x-rad)sl-=Rr-(m.x-rad);else if(m.x<=lx&&L<m.x+rad)sl+=(m.x+rad)-L});lx+=Math.max(-34,Math.min(34,sl))}}
     else if(la){var ldx=NP.label[id][0]-NP.pos[id][0],ldy=NP.label[id][1]-NP.pos[id][1],rr=n.s*.56+8;if(Math.abs(ldx)>Math.abs(ldy)*1.2){al=ldx<0?"right":"left";lx=n.x+(ldx<0?-rr:rr);y=n.y+4}else y=ldy<0?n.y-rr-2:n.y+rr+12}
     var lim=landscape()&&net?R.W-panelW()-30:R.W-4;if(la&&G3.ok){if(al==="right"&&lx-w<4||al==="left"&&lx+w>lim){al="center";lx=n.x;y=n.y+n.s*.37+18}}
     if(la&&G3.ok){var hitC=function(a2,x2,y2){var rq=a2==="center"?[x2-w/2-4,x2+w/2+4,y2-12,y2+4]:a2==="right"?[x2-w-4,x2+4,y2-12,y2+4]:[x2-4,x2+w+4,y2-12,y2+4];if(rq[0]<4||rq[1]>lim)return true;return ORDER.some(function(o){if(o===id)return false;var m=NODE[o];if(!m||m.a<.3)return false;var cx=Math.max(rq[0],Math.min(m.x,rq[1])),cy=Math.max(rq[2],Math.min(m.y,rq[3])),rad=m.s*(big(o)?.3:.36);return(cx-m.x)*(cx-m.x)+(cy-m.y)*(cy-m.y)<rad*rad})};
@@ -1391,17 +1395,27 @@ function emb(id){if(core(id))return FILM[id]?FILM[id].t:null;if(ETX[id])return E
 /* ---------- the seats: each one a living thing like Jarvis and Ultron. Energy runs through its emblem,
    a corona burns around it in its colour, and it turns slowly in 3D ---------- */
 var BILL_VS="uniform float uRot,uK,uFlip;varying vec2 vUv;void main(){vUv=uv;vec3 p=position;float c=cos(uRot),s=sin(uRot);p.xy=mat2(c,s,-s,c)*p.xy;vec4 mv=modelViewMatrix*vec4(0.,0.,0.,1.);vec2 sc=vec2(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz));mv.xy+=vec2(p.x,p.y*uFlip)*sc*uK;gl_Position=projectionMatrix*mv;}";
-var LIVE_FS="uniform sampler2D uTex,uDep,uDepthTex;uniform vec2 uRes2;uniform vec3 uC;uniform float uT,uA,uSd,uWork,uAmp,uHot,uE,uDT;varying vec2 vUv;\n"+
- "void main(){if(uDT>.5&&texture2D(uDepthTex,gl_FragCoord.xy/uRes2).x<gl_FragCoord.z-.00004)discard;vec2 uv=(vUv-.5)*1.14+.5;vec4 e=texture2D(uTex,clamp(uv,0.,1.));if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)e=vec4(0.);gl_FragColor=vec4(e.rgb,e.a*uA);}";
+/* each emblem lives in its own way: some turn, smoke and galaxies twist, fire and suns flicker, crystals and metal catch a passing glint */
+var LIVE_FS="uniform sampler2D uTex,uDep,uDepthTex;uniform vec2 uRes2;uniform vec3 uC;uniform float uT,uA,uSd,uWork,uAmp,uHot,uE,uDT,uSw,uFk,uGl,uGP;varying vec2 vUv;\n"+
+ "void main(){if(uDT>.5&&texture2D(uDepthTex,gl_FragCoord.xy/uRes2).x<gl_FragCoord.z-.00004)discard;vec2 uv=(vUv-.5)*1.14+.5;\n"+
+ " vec2 d=uv-.5;float r=length(d);if(uSw>0.){float an=uSw*(1.-smoothstep(0.,.5,r))*(1.1*sin(uT*.55+uSd)+.35*sin(uT*1.3+uSd*2.));float cs=cos(an),sn=sin(an);uv=.5+mat2(cs,sn,-sn,cs)*d;}\n"+
+ " vec4 e=texture2D(uTex,clamp(uv,0.,1.));if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)e=vec4(0.);\n"+
+ " if(uFk>0.){float fl=n3(vec3(uv*5.,uT*1.6+uSd))*.65+n3(vec3(uv*11.,uT*2.7+uSd))*.35;e.rgb*=1.+uFk*(fl-.5)*2.2*(1.+.6*uWork);}\n"+
+ " if(uGl>0.){float g=exp(-sq((vUv.x+vUv.y-1.-uGP)/.11))*uGl;e.rgb+=g*.6*(vec3(1.)+e.rgb)*.5*e.a;}\n"+
+ " e.rgb*=1.+.18*uAmp;gl_FragColor=vec4(e.rgb,e.a*uA);}";
+/* how each seat's emblem moves: turn speed (rad/s), twist, flicker, glint, float */
+var MOVE={atlas:{sp:0,sw:0,fk:.04,gl:1,bob:1},ledger:{sp:0,sw:0,fk:.05,gl:1,bob:1},pulsar:{sp:.2,sw:0,fk:.12,gl:.35,bob:.6},forge:{sp:.34,sw:0,fk:.22,gl:0,bob:.5},
+  index:{sp:.16,sw:0,fk:.06,gl:.35,bob:.7},sentry:{sp:0,sw:0,fk:.06,gl:1,bob:.8},veil:{sp:.05,sw:.55,fk:.1,gl:0,bob:.9},lexa:{sp:0,sw:0,fk:.05,gl:1,bob:1},
+  kairo:{sp:0,sw:0,fk:.08,gl:.7,bob:.8},axiom:{sp:.13,sw:0,fk:.06,gl:.45,bob:.7},zenith:{sp:.24,sw:.35,fk:.06,gl:0,bob:.6},solis:{sp:.1,sw:.12,fk:.18,gl:0,bob:.6}};
 var BUB_FS="uniform vec3 uC;uniform float uF,uT;varying vec2 vUv;void main(){vec2 p=vUv*2.-1.;float r=length(p);if(r>1.)discard;\n"+
- "float rim=smoothstep(.76,.97,r)*smoothstep(1.,.97,r);float fres=pow(r,4.)*.32;vec2 hl=p-vec2(-.36,.42);float spec=exp(-dot(hl,hl)*22.)*.26;\n"+
- "float swirl=sq(sin(atan(p.y,p.x)*3.+uT*.6+r*6.))*smoothstep(.95,.55,r)*smoothstep(.2,.6,r)*.05;float inner=exp(-r*r*4.)*.16;\n"+
+ "float rim=smoothstep(.76,.97,r)*(1.-smoothstep(.97,1.,r));float fres=pow(r,4.)*.32;vec2 hl=p-vec2(-.36,.42);float spec=exp(-dot(hl,hl)*22.)*.26;\n"+
+ "float swirl=sq(sin(atan(p.y,p.x)*3.+uT*.6+r*6.))*(1.-smoothstep(.55,.95,r))*smoothstep(.2,.6,r)*.05;float inner=exp(-r*r*4.)*.16;\n"+
  "vec3 col=mix(vec3(.7,.88,1.),uC,.55)*(rim*.5+fres*.7+swirl+inner)+vec3(1.)*spec;gl_FragColor=vec4(col*uF,1.);}";
 var DTX={};
 function depTex(id){if(DTX[id])return DTX[id];var sp=sprite(id);if(!sp)return null;var N=256,a=cnv(N,N),x=a.getContext("2d");x.drawImage(sp.c,0,0,N,N);x.globalCompositeOperation="source-in";x.fillStyle="#fff";x.fillRect(0,0,N,N);
   function blur(px){var c=cnv(N,N),y=c.getContext("2d");y.fillStyle="#000";y.fillRect(0,0,N,N);try{y.filter="blur("+px+"px)"}catch(e){}y.drawImage(a,0,0);return y.getImageData(0,0,N,N).data}
   var r=blur(7),g=blur(19),out=cnv(N,N),o=out.getContext("2d"),im=o.createImageData(N,N);for(var i=0;i<N*N*4;i+=4){im.data[i]=r[i];im.data[i+1]=Math.min(255,g[i]*1.7);im.data[i+2]=0;im.data[i+3]=255}o.putImageData(im,0,0);return DTX[id]=tex(out)}
-function liveMat(c,flip){return sh({vs:BILL_VS,fs:NOISE+LIVE_FS,u:{uTex:{value:null},uDep:{value:null},uC:{value:cl(c)},uT:{value:0},uA:{value:1},uSd:{value:Math.random()*6},uWork:{value:0},uAmp:{value:0},uHot:{value:0},uE:{value:.6},uRot:{value:0},uK:{value:1.14},uFlip:{value:flip||1},uDepthTex:{value:null},uRes2:{value:new T.Vector2(1,1)},uDT:{value:0}}})}
+function liveMat(c,flip){return sh({vs:BILL_VS,fs:NOISE+LIVE_FS,u:{uTex:{value:null},uDep:{value:null},uC:{value:cl(c)},uT:{value:0},uA:{value:1},uSd:{value:Math.random()*6},uWork:{value:0},uAmp:{value:0},uHot:{value:0},uE:{value:.6},uRot:{value:0},uK:{value:1.14},uFlip:{value:flip||1},uDepthTex:{value:null},uRes2:{value:new T.Vector2(1,1)},uDT:{value:0},uSw:{value:0},uFk:{value:0},uGl:{value:0},uGP:{value:-9}}})}
 function bill(mat,ro){var m=new T.Mesh(new T.PlaneGeometry(1,1),mat);m.frustumCulled=false;m.renderOrder=ro||100;return m}
 function mkSeats(){ORDER.forEach(function(id){var c=SC[id],cr=core(id),s={id:id,core:cr,c:c,g:new T.Group(),p:V(0,0,0),s:1,a:0,from:null,t0:0,dl:0,dur:900,sat:[],lean:0,init:false,ripT:0};
   s.glow=sprite3(TX.glow,cl(c),true,.4);
@@ -1498,17 +1512,17 @@ var WFLOOR_FS="uniform float uF,uT;uniform sampler2D uRef;uniform vec2 uRes;unif
  "for(int i=0;i<12;i++){vec2 d=p-uPool[i].xy;vec2 f=vec2(cos(uPool[i].w),sin(uPool[i].w));float a1=dot(d,vec2(-f.y,f.x)),a2=dot(d,f);col+=uPoolC[i]*uPool[i].z*exp(-a1*a1*3.2-a2*a2*.9)*(.55+.45*wet);}\n"+
  "col+=vec3(.05,.12,.16)*exp(-sq((r-6.05)*2.6))*.22;col*=1.-smoothstep(12.,30.,r)*.8;gl_FragColor=vec4(col*uF,1.);}";
 var CEIL_FS="uniform float uF,uT;varying vec2 vUv;void main(){vec2 p=vUv*2.-1.;float r=length(p),an=atan(p.y,p.x);vec3 col=vec3(.03,.045,.058);\n"+
- "col+=vec3(.2,.35,.45)*exp(-sq((r-.58)*14.))*.16+vec3(.5,.7,.85)*exp(-sq((r-.6)*60.))*.16;col+=vec3(.05,.08,.1)*smoothstep(.9,.0,r)*.6;\n"+
+ "col+=vec3(.2,.35,.45)*exp(-sq((r-.58)*14.))*.16+vec3(.5,.7,.85)*exp(-sq((r-.6)*60.))*.16;col+=vec3(.05,.08,.1)*(1.-smoothstep(.0,.9,r))*.6;\n"+
  "col*=.8+.2*step(.5,fract(an*2.546+.25));col*=1.-smoothstep(.92,1.,r)*.6;gl_FragColor=vec4(col*uF,1.);}";
 var PANEL_FS="uniform sampler2D uTex;uniform vec3 uC;uniform float uT,uLit,uDim,uF,uWork;varying vec2 vUv;\n"+
  "void main(){vec2 P=vUv*vec2(1.2,4.5);float dx=min(P.x,1.2-P.x),dy=min(P.y,4.5-P.y),d=min(dx,dy);vec3 cy=mix(vec3(.45,.82,1.),vec3(1.,.74,.32),uLit);\n"+
  "vec3 col=mix(vec3(.075,.15,.2),vec3(.26,.16,.03),uLit)*(.6+.55*vUv.y);float a=.5+.16*vUv.y+.3*uLit;\n"+
  "float edge=exp(-dx*55.)*.9+exp(-d*8.)*.09;col+=cy*edge;a=max(a,edge*.9);col+=cy*exp(-sq((P.y-4.44)*28.))*1.25;col+=cy*exp(-(4.5-P.y)*1.4)*.08;col+=cy*exp(-sq((P.y-.06)*60.))*.5;\n"+
- "col+=vec3(.7,.85,1.)*exp(-sq((P.x-P.y*.18-.25)*5.))*.05;float lens=smoothstep(.52,.22,length(P-vec2(.6,2.34)));col*=1.-.62*uLit*lens;vec4 t=texture2D(uTex,vUv);col=col*(1.-t.a*.3)+t.rgb*t.a*1.25;a=max(a,t.a*.95);\n"+
- "float g1=pow(abs(sin(P.y*3.3+uT*.6)),24.)*smoothstep(.25,.0,abs(P.x-.6)-.22);col+=vec3(1.,.72,.3)*uLit*(1.-.8*lens)*(.3+.4*g1+.18*exp(-sq((fract(P.y*.35-uT*.25)-.5)*7.)));\n"+
+ "col+=vec3(.7,.85,1.)*exp(-sq((P.x-P.y*.18-.25)*5.))*.05;float lens=(1.-smoothstep(.22,.52,length(P-vec2(.6,2.34))));col*=1.-.62*uLit*lens;vec4 t=texture2D(uTex,vUv);col=col*(1.-t.a*.3)+t.rgb*t.a*1.25;a=max(a,t.a*.95);\n"+
+ "float g1=pow(abs(sin(P.y*3.3+uT*.6)),24.)*(1.-smoothstep(.0,.25,abs(P.x-.6)-.22));col+=vec3(1.,.72,.3)*uLit*(1.-.8*lens)*(.3+.4*g1+.18*exp(-sq((fract(P.y*.35-uT*.25)-.5)*7.)));\n"+
  "col+=uC*exp(-sq(length(P-vec2(.6,2.34))*2.1))*.16*(1.-uLit);float band=exp(-sq((fract(vUv.y*.6-uT*.22)-.5)*14.));col+=uC*uWork*band*.12*(1.-uLit);\n"+
  "col*=(.93+.07*sin(P.y*220.+uT*2.))*(1.-.66*uDim);a*=1.-.32*uDim;gl_FragColor=vec4(col,a*uF);}";
-var RAY_FS="uniform float uF,uT,uI;varying vec2 vUv;void main(){float x=vUv.x-.5,y=vUv.y;float fan=exp(-sq(x/(.05+.42*y))*2.6);float st=.55+.45*sin(x*70.+uT*.5)*sin(x*23.-uT*.3);float a=fan*st*smoothstep(0.,.25,y)*smoothstep(1.,.55,y)*uI;gl_FragColor=vec4(vec3(1.,.72,.34)*a*.5*uF,1.);}";
+var RAY_FS="uniform float uF,uT,uI;varying vec2 vUv;void main(){float x=vUv.x-.5,y=vUv.y;float fan=exp(-sq(x/(.05+.42*y))*2.6);float st=.55+.45*sin(x*70.+uT*.5)*sin(x*23.-uT*.3);float a=fan*st*smoothstep(0.,.25,y)*(1.-smoothstep(.55,1.,y))*uI;gl_FragColor=vec4(vec3(1.,.72,.34)*a*.5*uF,1.);}";
 var PUCK_FS="uniform float uT,uF,uAmp;varying vec2 vUv;void main(){vec2 p=vUv*2.-1.;float r=length(p),an=atan(p.y,p.x);vec3 col=vec3(.085,.09,.1)*(1.05-r*.5)+vec3(.12)*exp(-sq((r-.95)*30.))*.5;\n"+
  "float rings=exp(-sq((r-.84)*45.))+exp(-sq((r-.62)*60.))*.65+exp(-sq((r-.38)*75.))*.5;float flick=.85+.15*sin(uT*7.+an*3.)+.35*uAmp;\n"+
  "col+=vec3(1.,.16,.1)*rings*flick;col+=vec3(.5,.06,.04)*exp(-r*r*8.)*.25;gl_FragColor=vec4(col*uF,1.);}";
@@ -1608,7 +1622,7 @@ var BEZ_FS="uniform vec3 uC;uniform float uA,uSW,uSH,uOpen;varying vec3 vN,vL,vV
  "vec2 q=abs(p)-vec2(uSW,uSH)*.5;float d=length(max(q,0.))+min(max(q.x,q.y),0.);float wall=1.-smoothstep(.2,.6,abs(n.z));col+=uC*uOpen*(exp(-max(d,0.)*16.)*.07*face+exp(-max(d,0.)*7.)*wall*.5);\n"+
  "gl_FragColor=vec4(col,uA);}";
 var GLS_FS="uniform float uA,uSW,uSH;varying vec2 vUv;void main(){vec2 p=(vUv-.5)*vec2(uSW,uSH);float e=min(uSW*.5-abs(p.x),uSH*.5-abs(p.y));float shd=.42*(1.-smoothstep(0.,.11,e))+.3*(1.-smoothstep(0.,.025,e));\n"+
- "float s=.04*exp(-sq((p.x*.35-p.y+uSH*.16)*1.5))*smoothstep(-uSH*.5,uSH*.5,p.y)+.018*exp(-sq((p.y-uSH*.44)*26.))*smoothstep(uSW*.5,uSW*.25,abs(p.x));float a=min(1.,shd+s);gl_FragColor=vec4(vec3(.82,.9,.98)*s/max(a,1e-4),a*uA);}";
+ "float s=.04*exp(-sq((p.x*.35-p.y+uSH*.16)*1.5))*smoothstep(-uSH*.5,uSH*.5,p.y)+.018*exp(-sq((p.y-uSH*.44)*26.))*(1.-smoothstep(uSW*.25,uSW*.5,abs(p.x)));float a=min(1.,shd+s);gl_FragColor=vec4(vec3(.82,.9,.98)*s/max(a,1e-4),a*uA);}";
 function bezShape(s,w,h,r){var x0=-w/2,y0=-h/2,x1=w/2,y1=h/2,e=h*.032,ew=w*.21;s.moveTo(x0+r,y0);s.lineTo(x1-r,y0);s.quadraticCurveTo(x1,y0,x1,y0+r);s.lineTo(x1,y1-r);s.quadraticCurveTo(x1,y1+e,x1-r,y1+e);s.lineTo(x1-ew,y1+e);s.lineTo(x1-ew-e*1.6,y1);
   s.lineTo(x0+ew+e*1.6,y1);s.lineTo(x0+ew,y1+e);s.lineTo(x0+r,y1+e);s.quadraticCurveTo(x0,y1+e,x0,y1-r);s.lineTo(x0,y0+r);s.quadraticCurveTo(x0,y0,x0+r,y0)}
 function rrShape(s,x,y,w,h,r){s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y)}
@@ -1628,8 +1642,8 @@ var VSCR_FS="uniform vec3 uC;uniform float uT,uOpen,uAmp,uHear,uThink,uW,uH;vary
  "float ticks=exp(-sq((r-R3-.025)*150.))*step(.88,fract(an*19.099))*.9+exp(-sq((r-R4+.02)*200.))*step(.95,fract(an*38.2))*.7;\n"+
  "float L=R4*uH+.1;float ch=(exp(-sq(q.y*170.))*step(L,abs(q.x))*step(abs(q.x),uW*.34)+exp(-sq(q.x*170.))*step(L,abs(q.y))*step(abs(q.y),uH*.46))*.55+(exp(-sq(q.y*200.))+exp(-sq(q.x*200.)))*step(abs(r),R1)*.12;\n"+
  "float ends=exp(-sq((length(q-vec2(L+.06,0.))-.045)*320.))+exp(-sq((length(q+vec2(L+.06,0.))-.045)*320.))+exp(-sq((length(q-vec2(0.,L))-.045)*320.))+exp(-sq((length(q+vec2(0.,L))-.045)*320.));\n"+
- "float Rr=uW*.44,rd=length(vec2(P.x,P.y*.55));float rim=(exp(-sq((rd-Rr)*90.))*.9+exp(-sq((rd-Rr+.07)*160.))*.4)*smoothstep(.55,.8,abs(P.x)/Rr);float rim2=exp(-sq((rd-Rr-.05)*70.))*smoothstep(.86,.93,abs(P.x)/Rr)*smoothstep(.75,.35,abs(P.y)/uH*2.)*.75;\n"+
- "float n=fbm(vec3(q*4.,uT*.4)),e1=fbm(vec3(q*7.,uT*.55));float sph=smoothstep(R1+.004,R1-.012,r);float pl=exp(-sq((r-R1)*48.))*(.42+.62*n)+exp(-sq((r-R1)*14.))*.16*n+sph*(.035+.16*e1*e1+.12*pow(r/R1,6.))+exp(-sq((r-R1)*140.))*.3;\n"+
+ "float Rr=uW*.44,rd=length(vec2(P.x,P.y*.55));float rim=(exp(-sq((rd-Rr)*90.))*.9+exp(-sq((rd-Rr+.07)*160.))*.4)*smoothstep(.55,.8,abs(P.x)/Rr);float rim2=exp(-sq((rd-Rr-.05)*70.))*smoothstep(.86,.93,abs(P.x)/Rr)*(1.-smoothstep(.35,.75,abs(P.y)/uH*2.))*.75;\n"+
+ "float n=fbm(vec3(q*4.,uT*.4)),e1=fbm(vec3(q*7.,uT*.55));float sph=(1.-smoothstep(R1-.012,R1+.004,r));float pl=exp(-sq((r-R1)*48.))*(.42+.62*n)+exp(-sq((r-R1)*14.))*.16*n+sph*(.035+.16*e1*e1+.12*pow(r/R1,6.))+exp(-sq((r-R1)*140.))*.3;\n"+
  "float rip=0.;for(int i=0;i<3;i++){float ph=fract(uT*.6+float(i)/3.);float rr=R1+ph*.3;rip+=exp(-sq((r-rr)*70.))*(1.-ph);}rip*=uAmp*1.5;float hear=exp(-sq((r-R1-(1.-uHear)*.15)*80.))*uHear;\n"+
  "float think=uThink*exp(-sq((r-R2)*160.))*smoothstep(.7,1.,fract(an/6.2832-uT*.7))*1.4;\n"+
  "col+=cy*(rings+ticks+ch+ends*.6+rim*.8+rim2+think)+uC*(pl*1.15+rip+hear);\n"+
@@ -1702,19 +1716,19 @@ function hangarTex(){var c=cnv(1024,512),x=c.getContext("2d"),g=x.createLinearGr
   x.strokeStyle="#1a232b";x.lineWidth=10;x.beginPath();x.moveTo(0,440);x.lineTo(1024,440);x.stroke();x.lineWidth=6;x.beginPath();x.moveTo(0,470);x.lineTo(1024,470);x.stroke();var t=tex(c);t.wrapS=T.RepeatWrapping;return t}
 var TOP2_FS="uniform float uF,uT,uTalk;uniform sampler2D uRef;uniform vec2 uRes;uniform vec4 uSP[14];uniform vec3 uSC[14];varying vec3 vW;void main(){vec2 p=vW.xz;float r=length(p),an=atan(p.y,p.x);vec3 cy=vec3(.32,.78,.98);vec3 col=vec3(.014,.03,.042);\n"+
  "float rings=exp(-sq((r-4.62)*40.))*.45+exp(-sq((r-3.55)*55.))*.3+exp(-sq((r-2.35)*70.))*.25+exp(-sq((r-1.35)*80.))*.4;\n"+
- "float ticks=exp(-sq((r-4.25)*24.))*step(.8,fract(an*9.549))*.32+exp(-sq((r-3.2)*30.))*step(.9,fract(an*19.1))*.22;vec2 g=abs(fract(p*1.25)-.5);float grid=smoothstep(.48,.5,max(g.x,g.y))*.05*smoothstep(4.9,3.,r);\n"+
- "float sweep=pow(max(0.,cos(an-uT*.45)),36.)*smoothstep(4.95,1.2,r)*.3;col+=cy*(rings+ticks+grid+sweep)*(1.+uTalk*.45);col+=vec3(.25,.55,.75)*exp(-r*r*.35)*.18;vec3 ref=texture2D(uRef,gl_FragCoord.xy/uRes).rgb;col+=ref*.62*smoothstep(5.,4.55,r);for(int i=0;i<14;i++){vec2 d=p-uSP[i].xy;col+=uSC[i]*uSP[i].z*exp(-dot(d,d)*1.4);}float a=.94*smoothstep(5.06,4.95,r);gl_FragColor=vec4(col,a*uF);}";
+ "float ticks=exp(-sq((r-4.25)*24.))*step(.8,fract(an*9.549))*.32+exp(-sq((r-3.2)*30.))*step(.9,fract(an*19.1))*.22;vec2 g=abs(fract(p*1.25)-.5);float grid=smoothstep(.48,.5,max(g.x,g.y))*.05*(1.-smoothstep(3.,4.9,r));\n"+
+ "float sweep=pow(max(0.,cos(an-uT*.45)),36.)*(1.-smoothstep(1.2,4.95,r))*.3;col+=cy*(rings+ticks+grid+sweep)*(1.+uTalk*.45);col+=vec3(.25,.55,.75)*exp(-r*r*.35)*.18;vec3 ref=texture2D(uRef,gl_FragCoord.xy/uRes).rgb;col+=ref*.62*(1.-smoothstep(4.55,5.,r));for(int i=0;i<14;i++){vec2 d=p-uSP[i].xy;col+=uSC[i]*uSP[i].z*exp(-dot(d,d)*1.4);}float a=.94*(1.-smoothstep(4.95,5.06,r));gl_FragColor=vec4(col,a*uF);}";
 var TFLOOR2_FS="uniform float uF;uniform sampler2D uRef;uniform vec2 uRes;varying vec3 vW;void main(){vec2 p=vW.xz;float r=length(p),an=atan(p.y,p.x);float rad=smoothstep(.4,.46,abs(fract(an*7.64)-.5));float con=smoothstep(.42,.47,abs(fract(r*.9)-.5));float n=fbm(vec3(p*.45,2.));\n"+
  "vec2 gq=abs(fract(p*2.2)-.5);float grate=smoothstep(.36,.46,max(gq.x,gq.y));vec3 col=vec3(.06,.08,.094)*(.5+.5*min(rad,con))*(.8+.4*n)*(.82+.18*grate);col*=smoothstep(5.5,6.3,r)*.85+.15;col+=vec3(.08,.28,.38)*exp(-sq((r-6.2)*1.6))*.5;col+=texture2D(uRef,gl_FragCoord.xy/uRes).rgb*.18*(1.-grate*.55)*smoothstep(5.2,6.,r);col*=1.-smoothstep(10.,24.,r)*.75;gl_FragColor=vec4(col,uF);}";
 var HEX_FS="uniform vec3 uC;uniform float uT,uF,uA,uHot;varying vec2 vUv;float hexd(vec2 p){p=abs(p);return max(p.y,p.x*.866+p.y*.5);}\n"+
  "void main(){vec2 p=(vUv-.5)*2.;float d=hexd(p);vec3 cy=vec3(.35,.82,1.);float outer=exp(-sq((d-.93)*55.))*.55+exp(-sq((d-.93)*12.))*.05;float inner=0.;\n"+
- "float seg=step(.45,fract(atan(p.y,p.x)*.955+uT*.06));float ring=exp(-sq((length(p)-.97)*45.))*seg*.3;float fill=smoothstep(.9,.55,d)*.035;\n"+
+ "float seg=step(.45,fract(atan(p.y,p.x)*.955+uT*.06));float ring=exp(-sq((length(p)-.97)*45.))*seg*.3;float fill=(1.-smoothstep(.55,.9,d))*.035;\n"+
  "vec3 col=mix(cy,uC,.35)*(outer+inner+ring)+mix(cy,uC,.6)*fill+uC*uHot*exp(-sq((d-.93)*16.))*.45;col*=.86+.14*sin(vUv.y*130.-uT*3.);gl_FragColor=vec4(col*uA*uF,1.);}";
 var CORE_VS="varying vec3 vN;varying vec3 vP;void main(){vN=normalize(normalMatrix*normal);vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
 var CORE_FS="uniform float uT,uF,uOn;varying vec3 vN;varying vec3 vP;void main(){float fr=1.-abs(vN.z);float n=fbm(vP*2.2+vec3(0.,uT*.4,uT*.15));\n"+
  "float v1=fbm(vP*2.3+vec3(uT*.26,0.,-uT*.2))*7.,v2=fbm(vP*4.1-vec3(0.,uT*.45,0.))*9.;float fil=exp(-sq(fract(v1)-.5)*900.),fil2=exp(-sq(fract(v2)-.5)*1400.)*.7;\n"+
  "vec3 c=vec3(.05,.2,.5)*(.4+.8*n)+vec3(.55,.86,1.)*(fil+fil2)*.62+vec3(.25,.6,1.)*pow(fr,2.4)*.8+vec3(.2,.38,.65)*pow(max(0.,1.-fr),4.)*.16;gl_FragColor=vec4(c*uF*(.72+.28*uOn),1.);}";
-var COL_FS="uniform float uF,uT,uOn;varying vec2 vUv;void main(){float x=(vUv.x-.5)*2.,y=vUv.y;float prof=exp(-x*x*3.2)*(.75+.25*sin(x*9.+uT*.35));float a=prof*(.08+.17*y)*smoothstep(0.,.12,y)*smoothstep(1.,.86,y)*(.6+.4*uOn);gl_FragColor=vec4(vec3(.45,.78,1.)*a*uF,1.);}";
+var COL_FS="uniform float uF,uT,uOn;varying vec2 vUv;void main(){float x=(vUv.x-.5)*2.,y=vUv.y;float prof=exp(-x*x*3.2)*(.75+.25*sin(x*9.+uT*.35));float a=prof*(.08+.17*y)*smoothstep(0.,.12,y)*(1.-smoothstep(.86,1.,y))*(.6+.4*uOn);gl_FragColor=vec4(vec3(.45,.78,1.)*a*uF,1.);}";
 function buildTable(){var g=new T.Group(),E=ENV.table={g:g,f:0};scene.add(g);g.visible=false;
   E.amb=new T.AmbientLight(0x8fb0c8,.9);E.key=new T.PointLight(0x8fd4ff,40,16,1.3);E.key.position.set(0,3.2,0);E.top=new T.PointLight(0xbfe0ff,26,26,1.2);E.top.position.set(0,10,2);g.add(E.amb,E.key,E.top);
   E.floor=new T.Mesh(new T.CircleGeometry(30,128),sh({dw:true,vs:VS_W,fs:NOISE+TFLOOR2_FS,u:{uF:{value:1},uRef:{value:null},uRes:{value:new T.Vector2(1,1)}}}));E.floor.rotation.x=-Math.PI/2;E.floor.renderOrder=8;g.add(E.floor);
@@ -1838,6 +1852,12 @@ function seatTarget(id,now){var t=now/1000,m=R.mode,n=NODE[id],o={p:null,s:1,a:1
     else{var P=PAN[id];P.g.updateMatrixWorld();o.p=P.g.localToWorld(V(0,WR.pb+WR.ph*WR.gl,.24));o.s=1.6;o.a=(R.focus||SCR.id&&SCR.id!==id)?.4:1}}
   else if(PT.m&&THEX[id]){var th2=THEX[id],hot2=R.hl===id||R.named[id]>Date.now()||(R.speak&&R.speak.who===id);o.p=pWorld(PT,th2[0],th2[1]-th2[2]*.05,10);o.s=pWS(th2[2]*PT.s*(core(id)?1.27:2.1),10);if(hot2)o.s*=1.08}
   else{o.p=tablePos(id);o.p.y+=.06*Math.sin(t*1.1+n.seed);o.s=core(id)?1.3:1.55;var hot=R.hl===id||R.named[id]>Date.now()||(R.speak&&R.speak.who===id);if(hot){o.p.y+=.2;o.s*=1.06}}
+  /* on the pictures every emblem floats a little, each to its own rhythm; in the War Room only a touch, so it stays in its socket */
+  var plt=(m==="net"&&PN.m)||(m==="table"&&PT.m)||(m==="war"&&PL.m);if(plt&&o.p&&!o.cam){var mv=MOVE[id],bp=core(id)?(m==="net"?6:m==="table"?4:0):(m==="net"?4.5:m==="table"?2.6:1.4)*(mv?mv.bob:1);
+    /* only the emblem floats; its place on the picture, its name and where you tap stay still */
+    /* it hovers away from its name: in the network the names sit beside or under the emblems, so it floats at its place and above;
+       at the table the names sit over them, so it floats at its place and below */
+    if(bp>0)o.bob=(Math.sin(t*.8+(n.seed||0)*5)+(m==="net"?-.9:m==="table"?.6:0))*bp+Math.sin(t*1.9+(n.seed||0)*3)*bp*.25}
   return o}
 function toScr(p){var v=p.clone().project(cam);return[(v.x+1)/2*W,(1-v.y)/2*H]}
 function viewD(p){return Math.max(.5,p.clone().sub(cam.position).dot(V(0,0,-1).applyQuaternion(cam.quaternion)))}
@@ -1852,25 +1872,30 @@ function layout(now,dt){var m=R.mode,chg=m!==LAST.mode,fch=m==="war"&&R.focus!==
       else{s.p.copy(s.from.p).lerp(o.p,e);if(m==="table"&&LAST.tbl)s.p.y+=Math.sin(e*Math.PI)*1.6}
       s.s=lerp(s.from.s,o.s,e);s.a=lerp(s.from.a,o.a,e);if(e>=1)s.from=null}
     else{s.p.copy(o.p);s.s=damp(s.s,o.s,6,dt);s.a=damp(s.a,o.a,6,dt)}
-    s.g.position.copy(s.p);s.cam=!!o.cam;s.tap=!!o.tap});
+    s.g.position.copy(s.p);s.cam=!!o.cam;s.tap=!!o.tap;s.bob=o.bob||0});
   if(chg)LAST.tbl=m==="table";LAST.mode=m;LAST.focus=m==="war"?R.focus:null}
 function paintSeats(now,dt){var t=now/1000,m=R.mode,list=ORDER.map(function(id){return SEAT[id]}),cp=cam.position,sp=R.speak&&R.speak.who,nowD=Date.now(),lis=R.meet&&R.meet.state==="listen"&&R.heard&&nowD-R.heard<4000;
   list.sort(function(a,b){return b.g.position.distanceToSquared(cp)-a.g.position.distanceToSquared(cp)});
   list.forEach(function(s,rank){var id=s.id,n=NODE[id],a=s.a*(A.on?1:0),am=amp(id,now),hot=R.hl===id||R.named[id]>nowD,df=now-n.flash,fl2=df>=0&&df<800?(1-df/800)*(.5+.5*Math.abs(Math.sin(df*.03))):0,urg=m==="net"&&R.urgent[id]>nowD,sz=s.s;
+    var bo=s.bob&&!s.cam?pWS(s.bob,viewD(s.g.position)):0,bv=s.bv||(s.bv=V(0,0,0));bv.set(0,1,0).applyQuaternion(cam.quaternion).multiplyScalar(-bo);s.img.position.copy(bv);s.glow.position.copy(bv);s.bub.position.copy(bv);if(s.occ)s.occ.position.copy(bv);
     var base=s.cam?610:100+rank*5;s.glow.renderOrder=base;if(s.occ)s.occ.renderOrder=base+1;s.img.renderOrder=base+2;s.bub.renderOrder=base+3;s.sat.forEach(function(d){d.renderOrder=base+4});
     /* the others lean toward whoever speaks, and toward you when you talk to the table */
     var lean=0;if((m==="table"||m==="war"||m==="net")&&!s.cam){var tgt=null;if(sp&&sp!==id&&SEAT[sp])tgt=SEAT[sp].g.position;else if(lis)tgt=cp;
       if(tgt){var v1=s.g.position.clone().project(cam),dx=tgt===cp?-v1.x:tgt.clone().project(cam).x-v1.x;lean=isFinite(dx)?clamp(-dx*.4,-.26,.26):0}}
     s.lean=damp(isFinite(s.lean)?s.lean:0,lean,4,dt);
     if(s.core){var tx=film(id);if(tx&&s.img.material.map!==tx){s.img.material.map=tx;s.img.material.needsUpdate=true;s.refl.material.map=tx;s.refl.material.needsUpdate=true}var k=CROP[id][4];
-      s.img.scale.set(sz*k,sz*k,1);s.img.material.opacity=a;s.img.material.rotation=s.lean;var okk=1;s.occ.scale.set(sz*k*(id==="jarvis"?.6:.57)*okk,sz*k*(id==="jarvis"?.6:.57)*okk,1);s.occ.material.opacity=.96*a}
+      s.img.scale.set(sz*k,sz*k,1);s.img.material.opacity=a;
+      /* Ultron's eclipse turns slowly on itself; the light streak round Jarvis tilts back and forth */
+      if(id==="ultron"){s.spinU=((s.spinU||0)+dt*(.16+am*.5))%6.28318;s.img.material.rotation=s.lean+s.spinU}else s.img.material.rotation=s.lean+.075*Math.sin(t*.5)+.025*Math.sin(t*1.3);var okk=1;s.occ.scale.set(sz*k*(id==="jarvis"?.6:.57)*okk,sz*k*(id==="jarvis"?.6:.57)*okk,1);s.occ.material.opacity=.96*a}
     else{var u=s.mat.uniforms,et=emb(id),dt2=depTex(id);if(et&&u.uTex.value!==et){u.uTex.value=et;s.rmat.uniforms.uTex.value=et}if(dt2&&u.uDep.value!==dt2){u.uDep.value=dt2;s.rmat.uniforms.uDep.value=dt2}
-      s.img.visible=!!(et&&dt2);s.img.scale.set(sz,sz,1);u.uT.value=t;u.uA.value=a;u.uWork.value=damp(u.uWork.value,n.work?1:0,3,dt);u.uAmp.value=damp(u.uAmp.value,am,10,dt);u.uHot.value=damp(u.uHot.value,hot||urg?1:0,5,dt);u.uE.value=.6+(n.work?.6:0)+am*.5;u.uRot.value=s.lean;
+      s.img.visible=!!(et&&dt2);s.img.scale.set(sz,sz,1);u.uT.value=t;u.uA.value=a;u.uWork.value=damp(u.uWork.value,n.work?1:0,3,dt);u.uAmp.value=damp(u.uAmp.value,am,10,dt);u.uHot.value=damp(u.uHot.value,hot||urg?1:0,5,dt);u.uE.value=.6+(n.work?.6:0)+am*.5;
+      var mv=MOVE[id]||{sp:0,sw:0,fk:0,gl:0},wk=u.uWork.value;s.spin=(s.spin||0)+mv.sp*dt*(1+1.3*wk+am*.8);u.uRot.value=s.lean+s.spin;u.uSw.value=mv.sw*(1+.6*wk);u.uFk.value=mv.fk;u.uGl.value=mv.gl;
+      var gper=wk>.5?4.2:7.5,gph=((t+(n.seed||0)*2.7)%gper)/gper;u.uGP.value=gph<.16?-1.25+gph/.16*2.5:-9;
       var ru=s.rmat.uniforms;ru.uT.value=t;ru.uWork.value=u.uWork.value;ru.uAmp.value=u.uAmp.value;ru.uHot.value=u.uHot.value;ru.uE.value=u.uE.value;ru.uRot.value=-s.lean}
     var br=.08+.04*Math.sin(t*.8+n.seed)+(n.work?.12:0)+am*.35+(hot?.16:0)+fl2*.45+(urg?.22*(.5+.5*Math.sin(t*6)):0);if(s.core)br*=.8;var gs=sz*(s.core?1.9:2.2)*(1+am*.25+fl2*.4);if(!s.core&&!(PT.on&&(n.work||hot))){br=0}
     s.glow.scale.set(gs,gs,1);s.glow.material.opacity=br*a*(m==="war"&&!s.cam?.7:1);
     var bf=0;s.bub.visible=bf>.01&&a>.01;if(s.bub.visible){var bs=sz*1.32;s.bub.scale.set(bs,bs,1);s.bub.material.uniforms.uF.value=bf*a*(.85+.15*Math.sin(t*1.3+n.seed));s.bub.material.uniforms.uT.value=t}
-    s.sat.forEach(function(d,j){var on2=n.work&&!((PL.on||PT.on||PN.on)&&!s.cam)?1:0;d.material.opacity=damp(d.material.opacity,on2*a,3,dt);if(d.material.opacity<.01){d.visible=false;return}d.visible=true;var pl3=(PL.on||PT.on||PN.on)&&!s.cam,an=t*(1.4+j*.5)+j*Math.PI+n.orb,rad=sz*(pl3?.5+j*.06:.82+j*.16);d.position.set(Math.cos(an)*rad,Math.sin(an*.7)*rad*.28,Math.sin(an)*rad);d.scale.set(sz*(pl3?.08:.15),sz*(pl3?.08:.15),1)});
+    s.sat.forEach(function(d,j){var on2=n.work&&!((PL.on||PT.on||PN.on)&&!s.cam)?1:0;d.material.opacity=damp(d.material.opacity,on2*a,3,dt);if(d.material.opacity<.01){d.visible=false;return}d.visible=true;var pl3=(PL.on||PT.on||PN.on)&&!s.cam,an=t*(1.4+j*.5)+j*Math.PI+n.orb,rad=sz*(pl3?.5+j*.06:.82+j*.16);d.position.set(Math.cos(an)*rad+bv.x,Math.sin(an*.7)*rad*.28+bv.y,Math.sin(an)*rad+bv.z);d.scale.set(sz*(pl3?.08:.15),sz*(pl3?.08:.15),1)});
     /* reflections on the War Room floor */
     var npl=(PL.on||PT.on||PN.on)?0:1,rw=ENV.war.f*(m==="war"&&!s.cam?1:0)*npl,rtb=ENV.table.f*(m==="table"&&!s.cam?1:0)*npl,rf=Math.max(rw,rtb)*(a>.02?1:0),inT=rtb>rw,ro=inT?.5:.3;s.refl.visible=rf>.01;if(s.refl.visible){s.refl.position.set(s.g.position.x,inT?2*TB.top-s.g.position.y:-s.g.position.y,s.g.position.z);if(s.core){var k2=CROP[id][4];s.refl.scale.set(sz*k2,-sz*k2,1);s.refl.material.opacity=ro*a*rf;s.refl.material.rotation=-s.lean}else{s.refl.scale.set(sz,sz,1);s.rmat.uniforms.uA.value=ro*a*rf}}})}
 /* ---------- camera: each room's angle and lens from your picture; it drifts, turns to the speaker, and follows your fingers ---------- */
@@ -1980,13 +2005,13 @@ var GRADE_FS="uniform sampler2D tDiffuse,tDepth;uniform vec2 uRes;uniform float 
 var LOOK={pass:null,envW:null,envT:null,cur:{}};
 /* each room's lens: which distances are sharp, how much haze, what grade */
 var LOOKS={
-  net:{dof:0,focus:[0,0,999,1000],haze:0,hazeCol:[.03,.05,.07],expo:1.0,sat:1.04,lift:[.004,.009,.016],gain:[1,1,1.02],vig:.42,grain:.028,ca:.0035},
+  net:{dof:0,focus:[0,.01,999,1000],haze:0,hazeCol:[.03,.05,.07],expo:1.0,sat:1.04,lift:[.004,.009,.016],gain:[1,1,1.02],vig:.42,grain:.028,ca:.0035},
   war:{dof:7,focus:[4.2,7.5,17.5,30],haze:.028,hazeCol:[.045,.07,.088],expo:1.06,sat:1.02,lift:[.003,.008,.014],gain:[1.02,1.0,.98],vig:.48,grain:.03,ca:.004},
   table:{dof:6,focus:[6,10,30,48],haze:.016,hazeCol:[.04,.065,.085],expo:1.05,sat:1.03,lift:[.003,.008,.014],gain:[1.0,1.0,1.0],vig:.46,grain:.03,ca:.004},
-  plate:{dof:0,focus:[0,0,999,1000],haze:0,hazeCol:[.04,.06,.08],expo:1,sat:1,lift:[0,0,0],gain:[1,1,1],vig:0,grain:.012,ca:0,raw:1},
+  plate:{dof:0,focus:[0,.01,999,1000],haze:0,hazeCol:[.04,.06,.08],expo:1,sat:1,lift:[0,0,0],gain:[1,1,1],vig:0,grain:.012,ca:0,raw:1},
   visor:{dof:9,focus:[1,2,4.45,5.6],haze:0,hazeCol:[.03,.05,.07],expo:1.0,sat:1.03,lift:[.002,.006,.01],gain:[1,1,1],vig:.5,grain:.026,ca:.003}};
 function lookPass(){var u={tDiffuse:{value:null},tDepth:{value:null},uRes:{value:new T.Vector2(1,1)},uNear:{value:.1},uFar:{value:700},uT:{value:0},uDof:{value:0},uHaze:{value:0},uGrain:{value:.03},uVig:{value:.4},uCA:{value:.003},uExpo:{value:1},uSat:{value:1},
-  uFocus:{value:new T.Vector4(0,0,999,1000)},uHazeCol:{value:new T.Color(.04,.06,.08)},uLift:{value:new T.Vector3(0,0,0)},uGain:{value:new T.Vector3(1,1,1)},uRaw:{value:0}};
+  uFocus:{value:new T.Vector4(0,.01,999,1000)},uHazeCol:{value:new T.Color(.04,.06,.08)},uLift:{value:new T.Vector3(0,0,0)},uGain:{value:new T.Vector3(1,1,1)},uRaw:{value:0}};
   var p=new LIB.ShaderPass({uniforms:u,vertexShader:GRADE_VS,fragmentShader:GRADE_FS});LOOK.pass=p;return p}
 /* dark environments for the metal to reflect, lit like each room, instead of a bright photo studio */
 function envScene(kind){var s=new T.Scene(),bg=new T.Mesh(new T.SphereGeometry(30,32,16),new T.MeshBasicMaterial({color:0x05080b,side:T.BackSide}));s.add(bg);
@@ -2052,7 +2077,7 @@ function updPlate(now){if(!PL.m)return;var db0=ren.getDrawingBufferSize(new T.Ve
   [PL.m].concat(PL.lm).forEach(function(m){m.visible=vis});if(!vis){PL.lm.forEach(function(m){m.visible=false});return}
   E.g.visible=false;plateMap(now);var db=ren.getDrawingBufferSize(new T.Vector2());PL.pr=db.x/W;
   [PL.m].concat(PL.lm).forEach(function(m){var u=m.material.uniforms;u.uMap.value.set(PL.ox,PL.oy,PL.s,0);u.uPR.value=PL.pr;u.uH.value=H});
-  PL.m.material.uniforms.uA.value=f;WAR_ORDER.forEach(function(id,i){var P=PAN[id],L=P?P.lit||0:0,m=PL.lm[i];m.visible=L>.01;m.material.uniforms.uA.value=L*f})}
+  PL.m.material.uniforms.uA.value=f;WAR_ORDER.forEach(function(id,i){var P=PAN[id],L=P?P.lit||0:0,m=PL.lm[i];m.visible=L>.01;m.material.uniforms.uA.value=L*f});liveWar(now)}
 /* the name on each panel, where your picture has its title, following the panel's angle */
 function plateLabels(){var nd=Date.now();WAR_ORDER.forEach(function(id,k){var lit=(PAN[id]&&PAN[id].lit||0)>.5;var q=PLATE.q[k],a=plateQ(q,.1,.052),b=plateQ(q,.9,.052),ang=Math.atan2(b[1]-a[1],b[0]-a[0]),n=NODE[id]||{},wk=n.work,hot=R.hl===id||R.named[id]>nd||(R.speak&&R.speak.who===id);
   var job=wk&&floor.cur&&floor.cur.seat===id?String(floor.cur.who).toUpperCase():"";
@@ -2067,11 +2092,12 @@ function buildPlateT(){var t=new T.TextureLoader().load("table/plate.webp");t.an
 function plateMapT(now){var l=A.box&&A.box.l||0,r=A.box&&A.box.r||0,bw=W-l-r,bh=H-PL.top-PL.bot,f=PT.focus,s=Math.min(bw/(f[2]-f[0]),bh/(f[3]-f[1]));s=Math.max(s,W/2720,H/1530);
   /* your fingers, the arrows and the sliders move the picture: zoom in up to 1.45x, slide it left, right, up and down; it settles back on its own */
   var zz=clamp(1/C.uz,1,1.45),t=now/1000;s*=(1+.006*(.5+.5*Math.sin(t*.043)))*zz;var cx=(f[0]+f[2])/2+10*Math.sin(t*.035)+C.uy*300,cy=(f[1]+f[3])/2+8*Math.sin(t*.029)-C.up*380;PT.s=s;PT.ox=cx-(l+bw/2)/s;PT.oy=cy-(PL.top+bh/2)/s;
-  PT.ox=Math.max(0,Math.min(PT.ox,2720-(W-r*.6)/s));PT.oy=Math.max(0,Math.min(PT.oy,1530-H/s))}
-function pS(P,sx,sy){return[(sx-P.ox)*P.s,(sy-P.oy)*P.s]}
+  PT.ox=Math.max(0,Math.min(PT.ox,2720-(W-r*.6)/s));PT.oy=Math.max(0,Math.min(PT.oy,1530-H/s));var dv=lvDrift(now);PT.dr=LT.ready?[dv[0]*LT.DA,dv[1]*LT.DA]:null}
+/* where a point of a picture is on screen; with the camera sliding, a near point has moved further than a far one, so everything drawn on the picture moves with it */
+function pS(P,sx,sy){if(P.kd&&P.dr){var k=P.kd(sx,sy),x=sx-P.dr[0]*k,y=sy-P.dr[1]*k;k=P.kd(x,y);sx-=P.dr[0]*k;sy-=P.dr[1]*k}return[(sx-P.ox)*P.s,(sy-P.oy)*P.s]}
 function pWorld(P,sx,sy,D){var p=pS(P,sx,sy),v=V(p[0]/W*2-1,-(p[1]/H)*2+1,.5).unproject(cam).sub(cam.position).normalize(),f=V(0,0,-1).applyQuaternion(cam.quaternion);return cam.position.clone().addScaledVector(v,D/Math.max(.2,v.dot(f)))}
 function updPlateT(now){if(!PT.m)return;var E=ENV.table,f=E.f,vis=f>.004;PT.on=vis&&R.mode==="table";PT.m.visible=vis;if(!vis)return;E.g.visible=false;plateMapT(now);
-  var u=PT.m.material.uniforms;u.uMap.value.set(PT.ox,PT.oy,PT.s,0);u.uPR.value=PL.pr;u.uH.value=H;u.uA.value=f}
+  var u=PT.m.material.uniforms;u.uMap.value.set(PT.ox,PT.oy,PT.s,0);u.uPR.value=PL.pr;u.uH.value=H;u.uA.value=f;liveTable(now)}
 /* YOU at the front of the table lights up while you talk; the AGENDA at the head */
 function plateLabelsT(){var y=THEX.you,a=THEX.agenda,li=R.heard?Math.exp(-(Date.now()-R.heard)/900):0,p=pS(PT,y[0],y[1]+y[2]*.62),q=pS(PT,a[0],a[1]-a[2]*.5);
   c2.save();c2.textAlign="center";try{c2.letterSpacing="2px"}catch(e){}c2.font="600 11px Oxanium,sans-serif";c2.shadowColor="rgba(120,210,255,"+(.5+.5*li).toFixed(2)+")";c2.shadowBlur=6+10*li;
@@ -2096,7 +2122,7 @@ function visorPlate(now,k,id){var vis=k>.001;PV.on=vis&&R.mode==="war";PV.m.visi
   var n=cam.near,f=cam.far,zn=(f+n)/(f-n)-2*f*n/((f-n)*4.4),c=SC[id]||[120,200,255];
   [PV.m,PV.tm].forEach(function(m){var u=m.material.uniforms;u.uMap.value.set(PV.ox,PV.oy,PV.s,0);u.uPR.value=PL.pr;u.uH.value=H;u.uZ.value=zn});
   PV.m.material.uniforms.uA.value=Math.min(1,k*1.8);PV.m.material.uniforms.uC.value.set(c[0]/255,c[1]/255,c[2]/255);PV.m.material.uniforms.uTint.value=0;
-  PV.tm.material.uniforms.uA.value=k;PV.tm.material.uniforms.uT.value=now/1000;
+  liveVisor(now,id);PV.tm.material.uniforms.uA.value=k;PV.tm.material.uniforms.uT.value=now/1000;
   VI.rim.forEach(function(o){if(!o.src||!o.s.visible)return;var p=vCam(o.src[0],o.src[1],4.08),sz=vWS(118,4.08)*(core(o.id)?CROP[o.id][4]*.85:1);o.pos=p;o.s.position.copy(p);o.gl.position.copy(p);o.s.scale.set(sz,sz,1);o.gl.scale.set(sz*2,sz*2,1)})}
 function rimCv(o,w,h){if(PV.m&&o.src)return[(o.src[0]-PVV.txt[0])/PVV.txt[2]*w,(o.src[1]-PVV.txt[1])/PVV.txt[3]*h];return[(o.pos.x/VI.uW+.5)*w,(.5-o.pos.y/VI.uH)*h]}
 /* ---------- the Neural Network on your picture D: its two cores are Jarvis and Ultron, its twelve nodes carry the seats ---------- */
@@ -2106,9 +2132,9 @@ function buildPlateN(){var t=new T.TextureLoader().load("net/plate.webp");t.anis
   PN.m=new T.Mesh(new T.PlaneGeometry(1,1),sh({vs:PLATE_VS,fs:PLATE_FS,dt:false,dw:true,u:{uTex:{value:t},uMap:{value:new T.Vector4(0,0,1,0)},uRect:{value:new T.Vector4(0,0,2720,1530)},uA:{value:0},uPR:{value:1},uH:{value:800},uCl:{value:1},uWin:{value:new T.Vector4(rc[0]/2720+.001,rc[1]/1530+.001,(rc[0]+rc[2])/2720-.001,(rc[1]+rc[3])/1530-.001)}}}));PN.m.frustumCulled=false;PN.m.renderOrder=-1000;PN.m.visible=false;scene.add(PN.m)}
 function plateMapN(now){var l=A.box&&A.box.l||0,r=A.box&&A.box.r||0,bw=W-l-r,bh=H-PL.top-PL.bot,f=PN.focus,rc=PN.rect,s=Math.min(bw/(f[2]-f[0]),bh/(f[3]-f[1]));s=Math.max(s,H/rc[3]);
   var zz=clamp(1/C.uz,1,1.35),t=now/1000;s*=(1+.006*(.5+.5*Math.sin(t*.041)))*zz;var cx=(f[0]+f[2])/2+10*Math.sin(t*.033)+C.uy*260*(zz-1)/.35,cy=(f[1]+f[3])/2+8*Math.sin(t*.027)-C.up*300*(zz-1)/.35;PN.s=s;PN.ox=cx-(l+bw/2)/s;PN.oy=cy-(PL.top+bh/2)/s;PN.ox=Math.max(rc[0],Math.min(PN.ox,rc[0]+rc[2]-(W-r)/s));
-  PN.oy=Math.max(rc[1],Math.min(PN.oy,rc[1]+rc[3]-H/s))}
+  PN.oy=Math.max(rc[1],Math.min(PN.oy,rc[1]+rc[3]-H/s));var dv=lvDrift(now);PN.dr=LN.ready?[dv[0]*LN.DA,dv[1]*LN.DA]:null}
 function updPlateN(now){if(!PN.m)return;var E=ENV.net,f=E.f,vis=f>.004;PN.on=vis&&R.mode==="net";PN.m.visible=vis;if(!vis)return;E.g.visible=false;plateMapN(now);
-  var u=PN.m.material.uniforms;u.uMap.value.set(PN.ox,PN.oy,PN.s,0);u.uPR.value=PL.pr;u.uH.value=H;u.uA.value=f}
+  var u=PN.m.material.uniforms;u.uMap.value.set(PN.ox,PN.oy,PN.s,0);u.uPR.value=PL.pr;u.uH.value=H;u.uA.value=f;liveNet(now)}
 /* Jarvis and Ultron are the picture's own two cores, so tapping a core finds them */
 function plateCoreTap(x,y){var P=PN.on?PN:PL.on?PL:null;if(!P)return null;var pos=PN.on?{jarvis:NHEX.jarvis,ultron:NHEX.ultron}:{jarvis:PLATE.jv,ultron:PLATE.uv},hit=null;
   ["jarvis","ultron"].forEach(function(id){var q=pS(P,pos[id][0],pos[id][1]);if(Math.hypot(q[0]-x,q[1]-y)<Math.max(34,(PN.on?95:150)*P.s))hit=id});return hit}
@@ -2127,7 +2153,7 @@ function netPulses(now){var ok=PN.on&&R.mode==="net"&&!(VI.open>.3)&&!R.meet;if(
   if(NL.p.length>48)NL.p.splice(0,NL.p.length-48);
   c2.save();c2.globalCompositeOperation="lighter";var s=PN.s,tl=70*s;
   NL.p=NL.p.filter(function(p){p.u+=p.v*dt;if(p.u>=1)return false;var L=NL.L[p.i],A2=NHEX[L[0]],B2=NHEX[L[1]],uu=p.d>0?p.u:1-p.u,t=L[2]+(L[3]-L[2])*uu,
-      x=(A2[0]+(B2[0]-A2[0])*t-PN.ox)*s,y=(A2[1]+(B2[1]-A2[1])*t-PN.oy)*s,ux=(B2[0]-A2[0])/L.len*p.d,uy=(B2[1]-A2[1])/L.len*p.d,
+      q5=pS(PN,A2[0]+(B2[0]-A2[0])*t,A2[1]+(B2[1]-A2[1])*t),x=q5[0],y=q5[1],ux=(B2[0]-A2[0])/L.len*p.d,uy=(B2[1]-A2[1])/L.len*p.d,
       env=Math.min(1,p.u/.08,(1-p.u)/.1),k=nlProf(L,uu)*env*(p.k?1:.62);if(k<.02)return true;
       var c=p.c,cr=Math.round(c[0]+(255-c[0])*.45),cg=Math.round(c[1]+(255-c[1])*.45),cb=Math.round(c[2]+(255-c[2])*.45),cs=cr+","+cg+","+cb;
       var gr=c2.createLinearGradient(x-ux*tl,y-uy*tl,x,y);gr.addColorStop(0,"rgba("+cs+",0)");gr.addColorStop(1,"rgba("+cs+","+(.5*k).toFixed(3)+")");
@@ -2135,9 +2161,212 @@ function netPulses(now){var ok=PN.on&&R.mode==="net"&&!(VI.open>.3)&&!R.meet;if(
       var hr=Math.max(4,10*s),rg=c2.createRadialGradient(x,y,0,x,y,hr);rg.addColorStop(0,"rgba(255,255,255,"+(.85*k).toFixed(3)+")");rg.addColorStop(.25,"rgba("+cs+","+(.45*k).toFixed(3)+")");rg.addColorStop(1,"rgba("+cs+",0)");
       c2.fillStyle=rg;c2.beginPath();c2.arc(x,y,hr,0,6.2832);c2.fill();return true});
   c2.restore()}
+/* ---------- the pictures come alive, all in code: the camera breathes with real depth, the screens scan and carry data,
+   Jarvis's sphere turns and pulses with his voice, Ultron's puck glows with his, the wet floor shimmers,
+   and dust and haze drift through the room's own light. Calm at rest, busier where a seat is working ---------- */
+var LV={nz:null,war:null,ready:false,work:[0,0,0,0,0,0,0,0,0,0,0,0],vj:0,vu:0};
+function lvNoise(){if(LV.nz)return LV.nz;var N=256,d=new Uint8Array(N*N*4);
+  function vn(seed,cells){var g=[],i,j;for(i=0;i<cells*cells;i++)g.push(Math.abs(Math.sin(i*12.9898+seed*78.233)*43758.5453)%1);
+    return function(x,y){var fx=x/N*cells,fy=y/N*cells,x0=Math.floor(fx),y0=Math.floor(fy),tx=fx-x0,ty=fy-y0,sx=tx*tx*(3-2*tx),sy=ty*ty*(3-2*ty);
+      function G(a,b){return g[((b%cells+cells)%cells)*cells+((a%cells+cells)%cells)]}
+      return (G(x0,y0)*(1-sx)+G(x0+1,y0)*sx)*(1-sy)+(G(x0,y0+1)*(1-sx)+G(x0+1,y0+1)*sx)*sy}}
+  var a=vn(1,8),b=vn(2,16),c=vn(3,32),e=vn(4,6),f=vn(5,12);
+  for(var y=0;y<N;y++)for(var x=0;x<N;x++){var k=(y*N+x)*4;d[k]=Math.round((a(x,y)*.55+b(x,y)*.3+c(x,y)*.15)*255);d[k+1]=Math.floor(Math.abs(Math.sin((x*73.1+y*311.7)*.0137+x*.71)*43758.5453)%1*255);d[k+2]=Math.round((e(x,y)*.6+f(x,y)*.4)*255);d[k+3]=Math.floor(Math.abs(Math.sin((x*19.3+y*47.9)*.031+y*.43)*24634.6345)%1*255)}
+  var t=new T.DataTexture(d,N,N,T.RGBAFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;return LV.nz=t}
+/* the homography that turns a point of the picture into a position on one glass panel (0..1 across, 0..1 down) */
+function lvHomog(q){var x0=q[0][0],y0=q[0][1],x1=q[1][0],y1=q[1][1],x2=q[2][0],y2=q[2][1],x3=q[3][0],y3=q[3][1],dx1=x1-x2,dx2=x3-x2,dy1=y1-y2,dy2=y3-y2,sx=x0-x1+x2-x3,sy=y0-y1+y2-y3,den=dx1*dy2-dx2*dy1,g=(sx*dy2-dx2*sy)/den,h=(dx1*sy-sx*dy1)/den;
+  var m=new T.Matrix3();m.set(x1-x0+g*x1,x3-x0+h*x3,x0,y1-y0+g*y1,y3-y0+h*y3,y0,g,h,1);return m.invert?m.invert():m.getInverse(m.clone())}
+var LVW_FS="uniform sampler2D uTex,uFx,uNz;uniform vec4 uMap,uRect,uWin;uniform float uA,uPR,uH,uCl,uT,uDA,uVJ,uVU,uLit,uHJ,uHU,uSpU,uRgJ,uQ;uniform vec2 uDrift,uWH;uniform mat3 uPH[12];uniform float uWork[12];\n"+
+ "vec3 pl(vec2 s){vec2 uv=clamp((s-uRect.xy)/uRect.zw,0.,1.);return texture2D(uTex,vec2(uv.x,1.-uv.y)).rgb;}\n"+
+ "vec3 fxa(vec2 s){return texture2D(uFx,vec2(s.x/uWH.x,1.-s.y/uWH.y)).rgb;}\n"+
+ "float nz(vec2 p){return texture2D(uNz,p).r;}\n"+
+ "vec2 hs(vec2 c){return texture2D(uNz,(c+.5)/256.).ga;}\n"+
+ "void main(){vec2 f=vec2(gl_FragCoord.x/uPR,uH-gl_FragCoord.y/uPR);vec2 s0=uMap.xy+f/uMap.z;\n"+
+ /* the camera moves with depth: near things slide, the far wall stays put */
+ " float dep=fxa(s0).r;vec2 s=s0+uDrift*(1.-dep)*uDA;vec3 fx=fxa(s);\n"+
+ /* the wet floor shimmers */
+ " float fl=fx.b;float w0=nz(s*vec2(.0013,.0055)+vec2(uT*.011,uT*.027))-.5;s.y+=w0*5.*fl;s.x+=w0*1.6*fl;\n"+
+ " vec2 cj=vec2(1170.,1015.),cu=vec2(1512.,1052.),rp=vec2(143.,46.);\n"+
+ /* Jarvis's sphere hovers; its reflection on the floor moves the other way */
+ " float mj=(1.-smoothstep(150.,200.,length(s-cj)));s.y-=uHJ*mj;s.y+=uHJ*.9*exp(-sq((s.x-1170.)/175.)-sq((s.y-1335.)/100.));\n"+
+ /* Ultron's puck hovers too, and so does its red reflection, the other way */
+ " vec2 eq=(s-cu)/rp;float dsg=length(vec2(eq.x,eq.y-clamp(eq.y,0.,.913)));float mu=(1.-smoothstep(1.,1.7,dsg));s.y-=uHU*mu;s.y+=uHU*.9*exp(-sq((s.x-1515.)/200.)-sq((s.y-1345.)/62.));\n"+
+ /* Ultron spins on himself: the top turns, the grooves of his side band slide round */
+ " vec2 e=(s-cu)/rp;float le=length(e);float bandU=0.;if(le<1.){float cs=cos(uSpU),sn=sin(uSpU);s=cu+mat2(cs,sn,-sn,cs)*e*rp;}\n"+
+ " else if(e.y>0.&&abs(e.x)<.999){float tf=sqrt(max(0.,1.-e.x*e.x)),v=e.y-tf;if(v>0.&&v<.913){float ph=acos(clamp(e.x,-1.,1.));bandU=0.;for(int j=0;j<3;j++){bandU+=exp(-sq(mod(ph+uSpU+float(j)*2.0944,6.28318)-3.14159)*2.2);}bandU*=smoothstep(.0,.25,v)*(1.-smoothstep(.6,.913,v));}}\n"+
+ /* the ring round Jarvis tilts back and forth like a gyroscope */
+ " vec2 dr=s-cj;vec2 qr=dr/vec2(158.,27.);float bnd=exp(-sq((length(qr)-1.)/.2))*(1.-smoothstep(1.,1.4,length(qr)));if(bnd>.01){float an2=uRgJ*bnd;float c3=cos(an2),s3=sin(an2);s=cj+mat2(c3,s3,-s3,c3)*dr;}\n"+
+ " if(!(abs(s.x)<1e5&&abs(s.y)<1e5))s=s0;\n"+
+ " vec2 uv=(s-uRect.xy)/uRect.zw;if(uCl>.5)uv=clamp(uv,uWin.xy,uWin.zw);else if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)discard;\n"+
+ " vec3 c=texture2D(uTex,vec2(uv.x,1.-uv.y)).rgb;vec3 c0=c;c+=c*vec3(1.6,.45,.4)*bandU*(.9+uVU)*smoothstep(.12,.3,c.r);\n"+
+ /* the glass panels: a scan sweeps down each one, data runs along its centre line, the top light breathes, the text flickers now and then */
+ " vec2 p=vec2(-1.);float w=0.,fi=0.,hit=0.;for(int i=0;i<12;i++){vec3 q=uPH[i]*vec3(s,1.);vec2 pi=q.xy/(abs(q.z)>1e-6?q.z:1e-6);float m=step(0.,pi.x)*step(pi.x,1.)*step(0.,pi.y)*step(pi.y,1.);p=mix(p,clamp(pi,-4.,4.),m);w=mix(w,uWork[i],m);fi=mix(fi,float(i),m);hit=max(hit,m);}\n"+
+ " float pfl=hs(vec2(floor(uT*9.),fi*7.)).x;\n"+
+ " {float per=7.5+mod(fi*2.3,4.)-w*4.;float vb=fract(uT/per+fi*.137)*1.5-.25;float band=exp(-sq((p.y-vb)/.04))*(.6+1.1*w);float trail=exp(-sq((p.y-vb+.09)/.11))*(.18+.3*w);\n"+
+ "   float lum=dot(c,vec3(.3,.5,.2));c+=hit*(c*(band*1.7+trail)+vec3(.3,.7,1.)*band*(.03+.03*w));\n"+
+ "   float cl=exp(-sq((p.x-.5)/.02));float dv=fract(p.y*2.2-uT*(.16+.45*w)+fi*.31);c+=hit*c*cl*exp(-sq((dv-.5)/.035))*(1.3+2.2*w);\n"+
+ "   c*=1.+hit*(1.-smoothstep(.0,.05,p.y))*(.14*sin(uT*2.1+fi*1.7)+.18*w);\n"+
+ "   float fk=step(.986-.025*w,pfl);c*=1.+hit*fk*.4*smoothstep(.02,.12,lum);}\n"+
+ /* Jarvis's sphere turns from the inside out and breathes; his voice makes it surge; its reflection follows */
+ " vec2 cj2=vec2(1170.,1022.);vec2 dj=s-cj2;float rj=length(dj);float kj=0.;if(rj<175.){kj=1.-rj/175.;float an=(.2*sin(uT*.55)+.07*sin(uT*1.7+1.))*kj*kj+uVJ*.22*kj;float cs=cos(an),sn=sin(an);vec3 c2=pl(cj2+mat2(cs,sn,-sn,cs)*dj);c=mix(c,c2,smoothstep(0.,.3,kj));\n"+
+ "   float th2=atan(dj.y,dj.x+1e-4);float arc=exp(-sq(mod(th2-uT*.85+3.1416,6.2832)-3.1416)*1.4)+.55*exp(-sq(mod(th2+uT*.6+1.,6.2832)-3.1416)*2.2);c+=c*arc*smoothstep(.12,.45,kj)*(1.-smoothstep(.7,.98,kj))*(.55+uVJ*.8);}\n"+
+ " float pj=.13*sin(uT*1.3)+.07*sin(uT*3.3+1.)+uVJ*1.1;c*=1.+pj*smoothstep(0.,.7,kj)+pj*.7*exp(-sq((s.x-1170.)/150.)-sq((s.y-1330.)/120.))*fl;\n"+
+ /* Ultron's puck: a red pulse, a highlight running round its rim, his voice makes it flare; its reflection follows */
+ " vec2 du=(s-vec2(1510.,1078.))/vec2(152.,54.);float ru=length(du);float ku=(1.-smoothstep(.6,1.25,ru));float th=atan(du.y,du.x+1e-6);float gl=exp(-sq(mod(th-uT*1.1+3.1416,6.2832)-3.1416)*3.5)*smoothstep(.55,.95,ru)*(1.-smoothstep(.95,1.15,ru));\n"+
+ " float pu=.16*sin(uT*1.05+2.)+uVU*1.2;c+=c*vec3(1.,.25,.2)*(pu*ku+gl*.9)+vec3(.5,.05,.03)*gl*.25;c+=c*vec3(1.,.3,.25)*pu*.8*exp(-sq((s.x-1510.)/130.)-sq((s.y-1260.)/110.))*fl;\n"+
+ /* haze and dust live only where the room's own light is */
+ " for(int k=0;k<2;k++){float om=uT*1.15+float(k)*3.1416;vec2 pe=vec2(158.*cos(om),27.*sin(om));vec2 pp=cj+pe;\n"+
+ "   float bk=sin(om)<0.&&abs(pe.x)<112.?.18:1.;float sp3=exp(-dot(s-pp,s-pp)/110.)*1.5+exp(-dot(s-pp,s-pp)/1100.)*.45;c+=vec3(.55,.85,1.)*sp3*bk*(k==0?1.:.55);}\n"+
+ " c*=1.+(uHJ/11.)*.3*exp(-sq((s.x-1170.)/130.)-sq((s.y-1212.)/28.))+(-uHU/9.)*.14*exp(-sq((s.x-1515.)/150.)-sq((s.y-1218.)/32.));\n"+
+ " if(!(c.r>=0.&&c.g>=0.&&c.b>=0.&&c.r<64.&&c.g<64.&&c.b<64.))c=c0;\n"+
+ " if(uQ<.5){gl_FragColor=vec4(c,uA);return;}\n"+
+ " float lt=fx.g;vec3 tint=normalize(c+vec3(.03,.035,.04))*.85+vec3(.15);\n"+
+ " float hz=nz(s*.00042+vec2(uT*.0055,-uT*.0018))*.6+nz(s*.0011+vec2(-uT*.009,uT*.0035))*.4;c+=tint*lt*hz*hz*.13;\n"+
+ " for(int k=0;k<3;k++){float fk=float(k),dd=.2+fk*.27;vec2 sp=f+uDrift*(1.-dd)*uDA*uMap.z;sp.y+=uT*(7.+fk*4.);sp.x+=sin(uT*.08+fk*2.)*14.;\n"+
+ "   float cs2=30.-fk*7.;vec2 cell=floor(sp/cs2);vec2 h=hs(mod(cell+fk*37.,256.));if(h.x>.62){vec2 cp=(cell+.5+.3*vec2(sin(uT*(.35+h.y*.6)+h.x*6.28),cos(uT*(.3+h.x*.5)+h.y*6.28)))*cs2;\n"+
+ "   float r=length(sp-cp),sz=(.9+fk*.5)*(.6+h.y);float m=exp(-r*r/(sz*sz))*(.35+.65*sq(sin(uT*(.9+h.y*1.6)+h.x*21.)));c+=tint*m*lt*(.4+.25*fk)*(1.-.6*smoothstep(.35,.8,dot(c,vec3(.33))));}}\n"+
+ /* energy rises off the sphere, embers off the puck */
+ " vec2 sp2=s;sp2.y+=uT*34.;vec2 ce=floor(sp2/22.);vec2 he=hs(mod(ce+91.,256.));if(he.x>.62){vec2 cp2=(ce+.5+.25*vec2(sin(uT*.9+he.y*6.),0.))*22.;float r2=length(sp2-cp2);float zj=exp(-sq((s.x-1170.)/120.)-sq((s.y-930.)/150.))*(1.+uVJ*2.);float zu=exp(-sq((s.x-1510.)/110.)-sq((s.y-1010.)/70.))*(.6+uVU*2.5);\n"+
+ "   float mm=exp(-r2*r2/2.2)*(.5+.5*sin(uT*3.+he.y*30.));c+=mm*(vec3(.45,.8,1.)*zj+vec3(1.,.3,.15)*zu)*.9;}\n"+
+ " if(!(c.r>=0.&&c.g>=0.&&c.b>=0.&&c.r<64.&&c.g<64.&&c.b<64.))c=c0;\n"+
+ " gl_FragColor=vec4(c,uA);}";
+/* the slow camera move every room shares: a few seconds one way, a few the other, never the same twice in a row */
+function lvDrift(now){var t=now/1000;return[Math.sin(t*.27)+.35*Math.sin(t*.61+1.),.45*Math.sin(t*.19+1.3)+.15*Math.sin(t*.47)]}
+function liveInit(){if(LV.ready||!PL.m)return;LV.ready=true;var ld=new T.TextureLoader(),fx=ld.load("war/fx.webp");fx.magFilter=fx.minFilter=T.LinearFilter;fx.generateMipmaps=false;
+  var ph=PLATE.q.map(lvHomog),nzT=lvNoise();
+  [PL.m].concat(PL.lm).forEach(function(m){var o=m.material.uniforms,u={uTex:o.uTex,uMap:o.uMap,uRect:o.uRect,uA:o.uA,uPR:o.uPR,uH:o.uH,uCl:o.uCl,uWin:o.uWin,
+      uFx:{value:fx},uNz:{value:nzT},uT:{value:0},uDA:{value:36},uVJ:{value:0},uVU:{value:0},uLit:{value:0},uQ:{value:1},uHJ:{value:0},uHU:{value:0},uSpU:{value:0},uRgJ:{value:0},uDrift:{value:new T.Vector2()},uWH:{value:new T.Vector2(PLATE.W,PLATE.H)},uPH:{value:ph},uWork:{value:LV.work.slice()}};
+    var mt=sh({vs:PLATE_VS,fs:LVW_FS,dt:false,dw:true,u:u});m.material.dispose();m.material=mt});PL.m.material.uniforms.uCl.value=1}
+function liveWar(now){if(!LV.ready)liveInit();var t=now/1000,dt=Math.min(.1,Math.max(0,(now-(LV.lt||now))/1000));LV.lt=now;
+  WAR_ORDER.forEach(function(id,i){var tgt=NODE[id]&&NODE[id].work?1:(R.focus===id?.7:0);LV.work[i]+=(tgt-LV.work[i])*Math.min(1,dt*1.5)});
+  LV.vj+=(amp("jarvis",now)-LV.vj)*Math.min(1,dt*14);LV.vu+=(amp("ultron",now)-LV.vu)*Math.min(1,dt*14);
+  /* Jarvis and Ultron hover, each to his own rhythm; Ultron turns on himself; the ring round Jarvis tilts; both lift a little more while they speak */
+  LV.hj=11*Math.sin(t*.9)+2*Math.sin(t*2.1+.7)-LV.vj*4;LV.hu=9*Math.sin(t*.75+1.3)+1.5*Math.sin(t*1.9)-LV.vu*4;LV.spu=(LV.spu||0)+dt*(.45+LV.vu*.8);if(LV.spu>6.28318)LV.spu-=6.28318;LV.rg=.075*Math.sin(t*.5)+.025*Math.sin(t*1.3);
+  var dv=lvDrift(now),dx=dv[0],dy=dv[1];
+  [PL.m].concat(PL.lm).forEach(function(m){var u=m.material.uniforms;if(!u.uT)return;u.uT.value=t%3600;u.uQ.value=Q.lite?0:1;u.uHJ.value=LV.hj;u.uHU.value=LV.hu;u.uSpU.value=LV.spu;u.uRgJ.value=LV.rg;u.uDrift.value.set(dx,dy);u.uVJ.value=LV.vj;u.uVU.value=LV.vu;for(var i=0;i<12;i++)u.uWork.value[i]=LV.work[i]})}
+/* ---------- the Holo Table alive: the camera slides with depth, the sphere hovers, turns and pulses with whoever speaks, light spirals out along the beams to every seat
+   (faster and brighter to a seat that is working or speaking), runs round the table's rim, the two consoles flicker, the light shaft shimmers, dust drifts in the light ---------- */
+var LVT_FS="uniform sampler2D uTex,uFx,uNz;uniform vec4 uMap,uRect,uWin;uniform float uA,uPR,uH,uCl,uT,uDA,uHS,uVS,uQ;uniform vec2 uDrift,uWH;uniform vec3 uSeat[16];\n"+
+ "vec3 pl(vec2 s){vec2 uv=clamp((s-uRect.xy)/uRect.zw,0.,1.);return texture2D(uTex,vec2(uv.x,1.-uv.y)).rgb;}\n"+
+ "vec3 fxa(vec2 s){return texture2D(uFx,vec2(s.x/uWH.x,1.-s.y/uWH.y)).rgb;}\n"+
+ "float nz(vec2 p){return texture2D(uNz,p).r;}\n"+
+ "vec2 hs(vec2 c){return texture2D(uNz,(c+.5)/256.).ga;}\n"+
+ "float ad(float a){return mod(a+3.14159,6.28318)-3.14159;}\n"+
+ "float kd(vec2 s){float k=(max(s.y,400.)-150.)/1380.;float m=max((1.-smoothstep(165.,215.,length(s-vec2(1360.,690.)))),(1.-smoothstep(120.,200.,abs(s.x-1360.)))*(1.-smoothstep(560.,700.,s.y)));return clamp(mix(k,.51,m),0.,1.);}\n"+
+ "void main(){vec2 f=vec2(gl_FragCoord.x/uPR,uH-gl_FragCoord.y/uPR);vec2 s0=uMap.xy+f/uMap.z;vec2 s=s0+uDrift*kd(s0)*uDA;vec2 cs=vec2(1360.,690.);\n"+
+ /* the sphere hovers; its reflection in the glass moves the other way */
+ " float ms=(1.-smoothstep(160.,215.,length(s-cs)));s.y-=uHS*ms;s.y+=uHS*.8*exp(-sq((s.x-1360.)/150.)-sq((s.y-945.)/70.));\n"+
+ " vec2 dj=s-cs;float rj=length(dj);float kj=0.;if(rj<160.){kj=1.-rj/160.;float an=(.22*sin(uT*.5)+.08*sin(uT*1.6+1.))*kj*kj+uVS*.2*kj;float c1=cos(an),s1=sin(an);s=cs+mat2(c1,s1,-s1,c1)*dj;}\n"+
+ " if(!(abs(s.x)<1e5&&abs(s.y)<1e5))s=s0;\n"+
+ " vec2 uv=(s-uRect.xy)/uRect.zw;uv=clamp(uv,uWin.xy,uWin.zw);vec3 c=texture2D(uTex,vec2(uv.x,1.-uv.y)).rgb;vec3 c0=c;vec3 fx=fxa(s);float thin=fx.r,lt=fx.g,top=fx.b;float lum=dot(c,vec3(.3,.5,.2));\n"+
+ /* arcs of light circle the sphere and it breathes; any voice at the table makes it surge; its glow on the glass follows */
+ " if(kj>0.){float th2=atan(dj.y,dj.x+1e-4);float arc=exp(-sq(ad(th2-uT*.8))*1.4)+.55*exp(-sq(ad(th2+uT*.55+1.))*2.2);c+=c*arc*smoothstep(.1,.45,kj)*(1.-smoothstep(.7,.98,kj))*(.5+uVS*.8);}\n"+
+ " float pj=.12*sin(uT*1.2)+.06*sin(uT*3.1+1.)+uVS*1.05;c*=1.+pj*smoothstep(0.,.7,kj)+pj*.45*exp(-sq((s.x-1360.)/330.)-sq((s.y-860.)/190.))*top*(1.-smoothstep(0.,.3,kj));\n"+
+ /* light spirals out from the sphere along the beams; a seat that works or speaks pulls it faster and brighter */
+ " vec2 db=(s-cs)/vec2(690.,420.);float rn=length(db),ang=atan(s.y-cs.y,s.x-cs.x+1e-4);float lv=0.;for(int i=0;i<16;i++){float l=uSeat[i].y;if(l>.01){float da=ad(ang-uSeat[i].x);lv+=l*exp(-da*da/.012);}}lv=min(lv,1.6);\n"+
+ " float bm=thin*top*smoothstep(150.,205.,rj);float w1=fract(rn*1.7-uT*.42+ang*.4775),w2=fract(rn*2.3-uT*1.25);float hb=exp(-sq((w1-.5)/.07)),hb2=exp(-sq((w2-.5)/.06));\n"+
+ " c+=c*bm*(hb*(1.+1.2*lv)+hb2*lv*2.2+lv*.55)+vec3(.35,.75,1.)*bm*(hb+hb2*lv)*.05;\n"+
+ /* light runs round the rim */
+ " vec2 er=(s-vec2(1360.,852.))/vec2(690.,360.);float rim=exp(-sq((length(er)-1.02)/.075));float ra=atan(er.y,er.x+1e-6);float run=exp(-sq(ad(ra-uT*.5))*2.6)+.6*exp(-sq(ad(ra+uT*.33+1.))*3.6);c+=c*rim*run*.55*smoothstep(.1,.35,lum)*(1.-.5*smoothstep(.6,.95,lum));\n"+
+ /* the two consoles at the front of the table are live screens */
+ " float cn=exp(-sq((s.x-744.)/125.)-sq((s.y-1132.)/68.))+exp(-sq((s.x-1970.)/125.)-sq((s.y-1132.)/68.));float cfl=hs(vec2(floor(uT*8.),floor(s.x/900.)+3.)).x;if(cn>.02){float fk=.1*sin(uT*6.5+s.y*.21)+.07*sin(uT*2.3+s.x*.05)+.3*step(.94,cfl);c*=1.+cn*fk*smoothstep(.08,.3,lum);}\n"+
+ /* the shaft of light above the sphere shimmers */
+ " float shaft=(1.-smoothstep(90.,215.,abs(s.x-1360.)))*(1.-smoothstep(400.,560.,s.y))*smoothstep(80.,210.,s.y);{float n1=nz(vec2(s.x*.0016,s.y*.0016+uT*.045))+.5*nz(vec2(s.x*.0034+3.,s.y*.0034+uT*.08));c+=c*shaft*(n1-.72)*.7*(1.+uVS);}\n"+
+ " if(!(c.r>=0.&&c.g>=0.&&c.b>=0.&&c.r<64.&&c.g<64.&&c.b<64.))c=c0;\n"+
+ " if(uQ<.5){gl_FragColor=vec4(c,uA);return;}\n"+
+ /* haze and dust live only where the table's own light is */
+ " vec3 tint=normalize(c+vec3(.03,.035,.04))*.8+vec3(.2);float zone=.18+.82*exp(-sq((s.x-1360.)/430.)-sq((s.y-600.)/330.));float hz=nz(s*.00042+vec2(uT*.0055,-uT*.0018))*.6+nz(s*.0011+vec2(-uT*.009,uT*.0035))*.4;c+=tint*lt*hz*hz*.04*zone;\n"+
+ " for(int k=0;k<3;k++){float fk=float(k),dd=.25+fk*.25;vec2 sp=f+uDrift*dd*uDA*uMap.z;sp.y+=uT*(6.+fk*4.);sp.x+=sin(uT*.08+fk*2.)*14.;float cs2=30.-fk*7.;vec2 cell=floor(sp/cs2);vec2 h=hs(mod(cell+fk*37.,256.));if(h.x>.8){vec2 cp=(cell+.5+.3*vec2(sin(uT*(.35+h.y*.6)+h.x*6.28),cos(uT*(.3+h.x*.5)+h.y*6.28)))*cs2;\n"+
+ "   float r=length(sp-cp),sz=(.8+fk*.4)*(.6+h.y);float m=exp(-r*r/(sz*sz))*(.3+.7*sq(sin(uT*(.9+h.y*1.6)+h.x*21.)));c+=tint*m*lt*zone*(.4+.2*fk)*(1.-.7*smoothstep(.3,.7,lum));}}\n"+
+ /* sparks rise off the sphere */
+ " vec2 sp2=s;sp2.y+=uT*30.;vec2 ce=floor(sp2/22.);vec2 he=hs(mod(ce+91.,256.));if(he.x>.62){vec2 cp2=(ce+.5+.25*vec2(sin(uT*.9+he.y*6.),0.))*22.;float r2=length(sp2-cp2);float zj=exp(-sq((s.x-1360.)/120.)-sq((s.y-590.)/170.))*(1.+uVS*2.);c+=exp(-r2*r2/2.2)*(.5+.5*sin(uT*3.+he.y*30.))*vec3(.45,.8,1.)*zj*.9;}\n"+
+ " if(!(c.r>=0.&&c.g>=0.&&c.b>=0.&&c.r<64.&&c.g<64.&&c.b<64.))c=c0;\n"+
+ " gl_FragColor=vec4(c,uA);}";
+var LT={ready:false,vs:0,lv:[],DA:30,ids:["agenda","sentry","veil","index","lexa","forge","kairo","pulsar","axiom","ledger","zenith","atlas","solis","jarvis","ultron","you"]};
+/* how far a point of the table picture slides with the camera: the far wall hardly moves, the near floor moves most, the sphere moves with the middle of the table */
+PT.kd=function(x,y){var k=(Math.max(y,400)-150)/1380,sm=function(a,b,v){var t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)},m=Math.max(sm(215,165,Math.hypot(x-1360,y-690)),sm(200,120,Math.abs(x-1360))*sm(700,560,y));return clamp(k+(.51-k)*m,0,1)};
+function liveTableInit(){if(LT.ready||!PT.m)return;LT.ready=true;var fx=new T.TextureLoader().load("table/fx.webp");fx.magFilter=fx.minFilter=T.LinearFilter;fx.generateMipmaps=false;
+  var o=PT.m.material.uniforms,st=LT.ids.map(function(id){var h=THEX[id];LT.lv.push(0);return new T.Vector3(Math.atan2(h[1]-690,h[0]-1360),0,0)});
+  var u={uTex:o.uTex,uMap:o.uMap,uRect:o.uRect,uA:o.uA,uPR:o.uPR,uH:o.uH,uCl:o.uCl,uWin:o.uWin,uFx:{value:fx},uNz:{value:lvNoise()},uT:{value:0},uDA:{value:LT.DA},uHS:{value:0},uVS:{value:0},uQ:{value:1},uDrift:{value:new T.Vector2()},uWH:{value:new T.Vector2(2720,1530)},uSeat:{value:st}};
+  var mt=sh({vs:PLATE_VS,fs:LVT_FS,dt:false,dw:true,u:u});PT.m.material.dispose();PT.m.material=mt}
+function liveTable(now){if(!LT.ready)liveTableInit();var u=PT.m.material.uniforms;if(!u.uT)return;var t=now/1000,dt=Math.min(.1,Math.max(0,(now-(LT.lt||now))/1000));LT.lt=now;var nd=Date.now(),va=0;
+  LT.ids.forEach(function(id,i){var tgt=0;if(id==="you")tgt=R.heard?Math.exp(-(nd-R.heard)/900):0;else if(id==="agenda")tgt=R.meet?.35:0;else{var n=NODE[id],a=amp(id,now);va=Math.max(va,a);tgt=Math.max(n&&n.work?1:0,R.speak&&R.speak.who===id?.55+a*.9:0,R.hl===id||R.named[id]>nd?.6:0)}
+    LT.lv[i]+=(tgt-LT.lv[i])*Math.min(1,dt*(tgt>LT.lv[i]?6:1.6));u.uSeat.value[i].y=LT.lv[i]});
+  LT.vs+=(va-LT.vs)*Math.min(1,dt*14);var dv=lvDrift(now);u.uT.value=t%3600;u.uQ.value=Q.lite?0:1;u.uDA.value=LT.DA;u.uDrift.value.set(dv[0],dv[1]);u.uVS.value=LT.vs;u.uHS.value=7*Math.sin(t*.8+.6)+1.5*Math.sin(t*1.9)-LT.vs*3}
+/* ---------- the Neural Network alive: the web swings like a dome as the camera slides, energy rolls out from the two cores along the lines, the whole web shimmers,
+   its bright points twinkle, a seat that works, speaks or needs you lights its own corner and sends ripples out, and three depths of stars twinkle behind it all ---------- */
+var LVN_FS="uniform sampler2D uTex,uNz;uniform vec4 uMap,uRect,uWin;uniform float uA,uPR,uH,uCl,uT,uDA,uVJ,uVU,uQ;uniform vec2 uDrift;uniform vec3 uSeat[12];\n"+
+ "vec3 pl(vec2 s){vec2 uv=clamp((s-uRect.xy)/uRect.zw,uWin.xy,uWin.zw);return texture2D(uTex,vec2(uv.x,1.-uv.y)).rgb;}\n"+
+ "float nz(vec2 p){return texture2D(uNz,p).r;}\n"+
+ "vec2 hs(vec2 c){return texture2D(uNz,(c+.5)/256.).ga;}\n"+
+ "float kd(vec2 s){vec2 q=(s-vec2(1345.,770.))/vec2(900.,640.);return 1.-smoothstep(0.,1.,length(q));}\n"+
+ "void main(){vec2 f=vec2(gl_FragCoord.x/uPR,uH-gl_FragCoord.y/uPR);vec2 s0=uMap.xy+f/uMap.z;vec2 s=s0+uDrift*kd(s0)*uDA;if(!(abs(s.x)<1e5&&abs(s.y)<1e5))s=s0;\n"+
+ " vec3 c=pl(s);vec3 c0=c;float lum=max(c.r,max(c.g,c.b));float lm=smoothstep(.2,.5,lum);vec2 J=vec2(1150.,762.),U=vec2(1567.,751.);float dj=length(s-J),du=length(s-U);\n"+
+ /* energy rolls out from Jarvis and from Ultron along the web; their voices drive it harder */
+ " float wj=pow(.5+.5*sin(dj*.02-uT*1.9),8.)*exp(-dj/560.)*(1.+2.2*uVJ);float wu=pow(.5+.5*sin(du*.02-uT*1.6+2.),8.)*exp(-du/560.)*(1.+2.2*uVU);c+=c*lm*(wj*vec3(.7,.9,1.2)+wu*vec3(1.2,.75,.7))*1.1;\n"+
+ /* the whole web shimmers; the bright points on its lines twinkle */
+ " float sh=nz(s*.0035+vec2(uT*.045,-uT*.03));c*=1.+lm*(sh-.5)*.55;\n"+
+ " vec2 hc=hs(mod(floor(s/26.),256.));float pt=smoothstep(.62,.95,lum);c*=1.+pt*(.7*(.5+.5*sin(uT*(1.6+hc.y*3.)+hc.x*6.28))-.25);\n"+
+ /* a seat that works, speaks or needs you lights its own corner of the web and sends ripples out along its lines */
+ " float bst=0.,rip=0.;for(int i=0;i<12;i++){float l=uSeat[i].z;if(l>.01){float d=length(s-uSeat[i].xy);bst+=l*exp(-d*d/52000.);rip+=l*pow(.5+.5*sin(d*.034-uT*4.2),6.)*exp(-d/250.);}}c+=c*lm*(bst*.55+rip*1.5);\n"+
+ /* the glow behind each core breathes, and surges with his voice */
+ " c*=1.+exp(-dj*dj/32000.)*(.12*sin(uT*1.15)+uVJ*.9)+exp(-du*du/36000.)*(.12*sin(uT*.95+2.)+uVU*.9);\n"+
+ " if(!(c.r>=0.&&c.g>=0.&&c.b>=0.&&c.r<64.&&c.g<64.&&c.b<64.))c=c0;\n"+
+ " if(uQ<.5){gl_FragColor=vec4(c,uA);return;}\n"+
+ /* space behind the web: stars at three depths, each twinkling to its own time, only where the picture is dark; and a faint drifting haze, blue toward Jarvis, red toward Ultron */
+ " float dark=(1.-smoothstep(.05,.16,lum))*step(s.x,2225.);\n"+
+ " for(int k=0;k<3;k++){float fk=float(k);vec2 sp=s0+uDrift*(.1+.14*fk)*uDA+vec2(uT*(.35+.3*fk),0.);float cs2=64.-fk*16.;vec2 cell=floor(sp/cs2);vec2 h=hs(mod(cell+fk*53.,256.));if(h.x>.88){vec2 cp=(cell+.2+.6*vec2(h.y,fract(h.x*57.)))*cs2;\n"+
+ "   float r=length(sp-cp),sz=1.+.7*h.y+.35*fk;float m=exp(-r*r/(sz*sz))*(.25+.75*sq(sin(uT*(.6+h.y*1.7)+h.x*23.)));c+=vec3(.72,.84,1.)*m*dark*(.4+.2*fk);}}\n"+
+ " float nb=nz(s*.0006+vec2(uT*.004,uT*.0015))*nz(s*.0013+vec2(-uT*.006,uT*.002));vec3 nc=mix(vec3(.2,.45,1.),vec3(1.,.28,.22),smoothstep(-260.,260.,dj-du));c+=nc*nb*nb*.22*exp(-min(dj,du)/620.)*dark;\n"+
+ " if(!(c.r>=0.&&c.g>=0.&&c.b>=0.&&c.r<64.&&c.g<64.&&c.b<64.))c=c0;\n"+
+ " gl_FragColor=vec4(c,uA);}";
+var LN={ready:false,vj:0,vu:0,lv:[],DA:24,ids:["zenith","index","pulsar","forge","atlas","solis","sentry","ledger","kairo","veil","axiom","lexa"]};
+/* the web is a dome: its middle is nearest and slides most with the camera, its rim hardly at all */
+PN.kd=function(x,y){var q=Math.min(1,Math.hypot((x-1345)/900,(y-770)/640));return 1-q*q*(3-2*q)};
+function liveNetInit(){if(LN.ready||!PN.m)return;LN.ready=true;var o=PN.m.material.uniforms,st=LN.ids.map(function(id){LN.lv.push(0);return new T.Vector3(NHEX[id][0],NHEX[id][1],0)});
+  var u={uTex:o.uTex,uMap:o.uMap,uRect:o.uRect,uA:o.uA,uPR:o.uPR,uH:o.uH,uCl:o.uCl,uWin:o.uWin,uNz:{value:lvNoise()},uT:{value:0},uDA:{value:LN.DA},uVJ:{value:0},uVU:{value:0},uQ:{value:1},uDrift:{value:new T.Vector2()},uSeat:{value:st}};
+  var mt=sh({vs:PLATE_VS,fs:LVN_FS,dt:false,dw:true,u:u});PN.m.material.dispose();PN.m.material=mt}
+function liveNet(now){if(!LN.ready)liveNetInit();var u=PN.m.material.uniforms;if(!u.uT)return;var t=now/1000,dt=Math.min(.1,Math.max(0,(now-(LN.lt||now))/1000));LN.lt=now;var nd=Date.now();
+  LN.ids.forEach(function(id,i){var n=NODE[id],a=amp(id,now),tgt=Math.max(n&&n.work?1:0,R.speak&&R.speak.who===id?.5+a*.9:0,R.urgent[id]>nd?.45+.25*Math.sin(t*3.):0,R.hl===id||R.named[id]>nd?.5:0);
+    LN.lv[i]+=(tgt-LN.lv[i])*Math.min(1,dt*(tgt>LN.lv[i]?5:1.4));u.uSeat.value[i].z=LN.lv[i]});
+  LN.vj+=(amp("jarvis",now)-LN.vj)*Math.min(1,dt*14);LN.vu+=(amp("ultron",now)-LN.vu)*Math.min(1,dt*14);var dv=lvDrift(now);
+  u.uT.value=t%3600;u.uQ.value=Q.lite?0:1;u.uDA.value=LN.DA;u.uDrift.value.set(dv[0],dv[1]);u.uVJ.value=LN.vj;u.uVU.value=LN.vu}
+/* ---------- the visor alive, without moving a line of it: the sphere's shell carries two arcs of light and breathes, sweeps of light run round the rings of marks,
+   each ring to its own time and direction, light runs up and down the side arcs, a soft glare crosses the glass now and then, a scanline travels down ---------- */
+var VLV_FS="uniform sampler2D uTex,uNz;uniform vec4 uMap,uRect;uniform vec3 uC,uCtr;uniform float uA,uPR,uH,uTint,uT,uVA,uWk,uQ;\n"+
+ "float nz(vec2 p){return texture2D(uNz,p).r;}\n"+
+ "vec2 hs(vec2 c){return texture2D(uNz,(c+.5)/256.).ga;}\n"+
+ "float ad(float a){return mod(a+3.14159,6.28318)-3.14159;}\n"+
+ "float swp(float a){float t=mod(a,6.28318)/6.28318;return pow(1.-t,7.)+.35*exp(-sq(ad(a))*30.);}\n"+
+ "void main(){vec2 f=vec2(gl_FragCoord.x/uPR,uH-gl_FragCoord.y/uPR);vec2 s=uMap.xy+f/uMap.z;vec2 d=s-uCtr.xy;float r=length(d);\n"+
+ " vec2 uv=clamp((s-uRect.xy)/uRect.zw,.0005,.9995);vec3 c=texture2D(uTex,vec2(uv.x,1.-uv.y)).rgb;\n"+
+ " float rr=length(s-uCtr.xy)/uCtr.z;float w=(1.-smoothstep(.9,1.12,rr))*clamp((c.b-c.r)*2.4,0.,1.)*uTint;float L=dot(c,vec3(.3,.59,.11));vec3 tg=uC*L*1.5+vec3(L*L*.22);c=mix(c,tg,w);vec3 c0=c;\n"+
+ " float ang=atan(d.y,d.x+1e-4);float lum=max(c.r,max(c.g,c.b));float mk=smoothstep(.1,.36,lum);\n"+
+ /* the shell: two arcs of light circle it, it breathes, and it surges with the voice of whoever is on the visor */
+ " float shell=smoothstep(215.,262.,r)*(1.-smoothstep(312.,352.,r));float arc=exp(-sq(ad(ang-uT*.7))*1.5)+.5*exp(-sq(ad(ang+uT*.5+1.))*2.4);c+=c*shell*arc*(.45+uVA*.9);c*=1.+shell*(.09*sin(uT*1.2)+.04*sin(uT*3.1)+uVA*.7+uWk*.12*sin(uT*5.));\n"+
+ /* a sweep of light runs round each ring of marks */
+ " float rg=exp(-sq((r-372.)/24.))*swp(ang-uT*.9)+exp(-sq((r-445.)/26.))*swp(-ang-uT*.62+2.)+exp(-sq((r-585.)/28.))*swp(ang-uT*.42+4.)+exp(-sq((r-757.)/30.))*swp(-ang-uT*.3+1.)+exp(-sq((r-830.)/26.))*swp(ang-uT*.24+3.);\n"+
+ " c+=c*mk*rg*(1.5+uWk*.8)+vec3(.25,.6,.8)*mk*rg*.04;\n"+
+ /* light runs along the two side arcs, up on one side and down on the other */
+ " float sd=smoothstep(880.,960.,abs(d.x))*(1.-smoothstep(1100.,1160.,abs(d.x)));if(sd>.01){float dir=d.x<0.?1.:-1.;float ph=fract(s.y/1150.+dir*uT*.11+(d.x<0.?0.:.5));c+=c*mk*sd*(exp(-sq((ph-.5)/.07))*1.5+.25*exp(-sq((fract(ph+.5)-.5)/.05)));}\n"+
+ " if(!(c.r>=0.&&c.g>=0.&&c.b>=0.&&c.r<64.&&c.g<64.&&c.b<64.))c=c0;\n"+
+ " if(uQ<.5){gl_FragColor=vec4(c,uA);return;}\n"+
+ /* the glass itself: a soft glare crosses it now and then, a faint scanline travels down, and the marks shimmer a little */
+ " float gm=clamp((1.-(pow(abs((s.x-1362.)/940.),6.)+pow(abs((s.y-765.)/545.),6.)))/.25,0.,1.);\n"+
+ " float gx=(s.x-1362.)/940.+(s.y-765.)/545.*.32;float gp=fract(uT/13.)*4.-2.;float glare=exp(-sq((gx-gp)/.11));c+=(vec3(.42,.62,.85)*.03+c*.22)*glare*gm;\n"+
+ " float sy=fract(uT/7.);float scan=exp(-sq(((s.y-220.)/1090.-sy)/.005));c+=(c*.45+vec3(.25,.55,.75)*.01)*scan*gm;c*=1.+mk*gm*(nz(s*.003+vec2(uT*.03,-uT*.02))-.5)*.22;\n"+
+ /* the small readouts at the bottom of the glass tick over */
+ " float ro=exp(-sq((s.x-940.)/190.)-sq((s.y-1262.)/45.))+exp(-sq((s.x-1815.)/70.)-sq((s.y-1262.)/40.));c*=1.+ro*mk*(.25*step(.5,hs(vec2(floor(uT*5.),floor(s.x/36.))).x)-.08);\n"+
+ " if(!(c.r>=0.&&c.g>=0.&&c.b>=0.&&c.r<64.&&c.g<64.&&c.b<64.))c=c0;\n"+
+ " gl_FragColor=vec4(c,uA);}";
+var LVV={ready:false,va:0,wk:0};
+function liveVisor(now,id){if(!PV.m)return;if(!LVV.ready){LVV.ready=true;var o=PV.m.material.uniforms,u={uTex:o.uTex,uMap:o.uMap,uRect:o.uRect,uC:o.uC,uCtr:o.uCtr,uA:o.uA,uPR:o.uPR,uH:o.uH,uTint:o.uTint,uZ:o.uZ,uNz:{value:lvNoise()},uT:{value:0},uVA:{value:0},uWk:{value:0},uQ:{value:1}};
+    var mt=sh({vs:VPL_VS,fs:VLV_FS,dt:false,dw:true,u:u});mt.depthTest=true;mt.depthFunc=T.AlwaysDepth;mt.depthWrite=true;PV.m.material.dispose();PV.m.material=mt}
+  var u2=PV.m.material.uniforms,t=now/1000,dt=Math.min(.1,Math.max(0,(now-(LVV.lt||now))/1000));LVV.lt=now;var who=R.speak&&R.speak.who,a=who?amp(who,now):0,n=NODE[id];
+  LVV.va+=(a-LVV.va)*Math.min(1,dt*14);LVV.wk+=((n&&n.work?1:0)-LVV.wk)*Math.min(1,dt*2);u2.uT.value=t%3600;u2.uVA.value=LVV.va;u2.uWk.value=LVV.wk;u2.uQ.value=Q.lite?0:1}
 /* ---------- quality: the room lowers its own detail when the tablet struggles ---------- */
 function quality(now){if(Q.fixed)return;var d=now-(Q.last||now);Q.last=now;if(d<=0||d>250)return;Q.acc+=d;Q.n++;if(Q.n<90)return;var avg=Q.acc/Q.n;Q.acc=0;Q.n=0;
-  if(avg>30){if(Q.dof){Q.dof=false}else if(Q.pr>.75){Q.pr=Math.max(.75,Q.pr-.25);size()}else if(Q.bloom){Q.bloom=false}}else if(avg<15&&Q.pr<Q.max){Q.pr=Math.min(Q.max,Q.pr+.25);size()}}
+  if(avg>30){if(Q.dof){Q.dof=false}else if(Q.pr>.75){Q.pr=Math.max(.75,Q.pr-.25);size()}else if(!Q.lite){Q.lite=true}else if(Q.bloom){Q.bloom=false}}else if(avg<12&&Q.lite){Q.lite=false}else if(avg<15&&Q.pr<Q.max){Q.pr=Math.min(Q.max,Q.pr+.25);size()}}
 /* ---------- the loop ---------- */
 function size(){if(!A.ok)return;W=Math.max(1,R.W);H=Math.max(1,R.H);hudBoxCalc();ren.setPixelRatio(Q.pr);ren.setSize(W,H,false);comp.setPixelRatio(Q.pr);comp.setSize(W,H);RIBS.forEach(function(r){r.m.uniforms.uRes.value.set(W,H)});PTS.forEach(function(p){p.m.uniforms.uPR.value=Q.pr});view();VI.geo=""}
 function fade(now,dt){["net","war","table"].forEach(function(k){var E=ENV[k],w=R.mode===k?1:0,sp=w>E.f?2.4:3.4;E.f=E.init?(w>E.f?Math.min(w,E.f+dt*sp):Math.max(w,E.f-dt*sp)):w;E.init=true})}
@@ -2168,7 +2397,7 @@ A.init=init;A.size=size;A.frame=frame3;A.stop=function(){A.on=false;C.mode=null;
   scene.traverse(function(o){chk((o.name||o.type)+".pos",o.position);chk((o.name||o.type)+".scale",o.scale);if(o.material&&o.material.uniforms){for(var k in o.material.uniforms){var v=o.material.uniforms[k].value;if(typeof v==="number"&&!isFinite(v))bad.push(o.type+"."+k)}}if(o.material&&typeof o.material.rotation==="number"&&!isFinite(o.material.rotation))bad.push(o.type+".rot");if(o.material&&typeof o.material.opacity==="number"&&!isFinite(o.material.opacity))bad.push(o.type+".op")});
   var gl=ren.getContext(),px=new Uint8Array(4);gl.readPixels(Math.floor(gl.drawingBufferWidth/2),Math.floor(gl.drawingBufferHeight/2),1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
   return{pdb:gl.getContextAttributes().preserveDrawingBuffer,lost:gl.isContextLost(),cw:cv3.width,ch:cv3.height,bad:bad.slice(0,20),px:Array.from(px),mode:R.mode,on:A.on,ok:A.ok,fx:FX.com.length,rt:Q.rt}};
-if(window.__FILM){A.ENV=ENV;A.SEAT=SEAT;A.bloom=function(){return bloom}}
+if(window.__FILM){A.ENV=ENV;A.SEAT=SEAT;A.bloom=function(){return bloom};A.lv={LV:LV,LT:LT,LN:LN}}
 return A})();
 if(window.__FILM)window.__G3=G3;
 /* the 2D room hands the 3D room its frame, labels on top */
